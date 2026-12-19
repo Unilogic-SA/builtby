@@ -261,14 +261,12 @@ describe("leaving", () => {
       now: NOW,
       appUrl,
     })
-    await t.db
-      .insert(votes)
-      .values({
-        appId: otherApp.id,
-        userId: maker.id,
-        createdAt: NOW,
-        countsFrom: NOW,
-      })
+    await t.db.insert(votes).values({
+      appId: otherApp.id,
+      userId: maker.id,
+      createdAt: NOW,
+      countsFrom: NOW,
+    })
     await setAppFollow(t.db, {
       userId: friend.id,
       appId: app.id,
