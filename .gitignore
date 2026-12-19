@@ -1,0 +1,22 @@
+.DS_Store
+*.log
+*.tsbuildinfo
+node_modules
+
+# Secrets and local settings. Only the example is committed.
+.env*
+!.env.example
+.dev.vars*
+
+# Builds, generated types and local data
+.react-router
+.cloudflare
+.wrangler
+build
+dist
+coverage
+
+# Editor and tool settings
+.claude
+.vscode
+.idea
