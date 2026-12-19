@@ -59,7 +59,10 @@ export function Section({
   return (
     <section
       id={id}
-      className={cn("flex scroll-mt-6 flex-col gap-5", className)}
+      className={cn(
+        "flex scroll-mt-6 flex-col gap-5 [&>ul]:border-t-0",
+        className
+      )}
     >
       <div className="flex items-baseline justify-between gap-4 border-b pb-2">
         <h2 className="font-heading text-lg font-semibold">{title}</h2>

@@ -86,7 +86,10 @@ export function replyEmail(input: {
       { quote: clip(input.body) },
       { button: "Read and reply", href: input.href },
     ],
-    { why: "You get these because someone answered you.", unsubscribe: true }
+    {
+      why: "You get these for comments on your apps and replies to you.",
+      unsubscribe: true,
+    }
   )
 }
 

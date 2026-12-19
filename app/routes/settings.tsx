@@ -21,7 +21,14 @@ import {
   AlertDialogTrigger,
 } from "~/components/ui/alert-dialog"
 import { Button, buttonVariants } from "~/components/ui/button"
-import { FieldGroup, FieldLegend, FieldSet } from "~/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLegend,
+  FieldSet,
+} from "~/components/ui/field"
+import { Input } from "~/components/ui/input"
 import { users } from "~/db/client.server"
 import { pageMeta } from "~/lib/meta"
 import { ACCENTS, BANNERS, LAYOUTS, OPEN_TO } from "~/lib/options"
@@ -163,7 +170,6 @@ export default function Settings({
 type User = Route.ComponentProps["loaderData"]["user"]
 
 function Profile({ user, errors }: { user: User; errors: FieldErrors }) {
-  const links = [...user.links, "", "", "", "", ""].slice(0, 5)
   return (
     <Section title="Profile" id="profile">
       <Form method="post" encType="multipart/form-data">
@@ -211,20 +217,7 @@ function Profile({ user, errors }: { user: User; errors: FieldErrors }) {
             error={errors.nowBuilding}
           />
           <PlaceFields defaults={user} errors={errors} />
-          <FieldSet>
-            <FieldLegend>Links</FieldLegend>
-            {links.map((link, i) => (
-              <TextField
-                key={i}
-                label={`Link ${i + 1}`}
-                name="links"
-                inputMode="url"
-                placeholder={i === 0 ? "github.com/you" : undefined}
-                defaultValue={link}
-                error={i === 0 ? errors.links : undefined}
-              />
-            ))}
-          </FieldSet>
+          <Links saved={user.links} error={errors.links} />
           <FieldSet>
             <FieldLegend>Open to</FieldLegend>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -245,6 +238,44 @@ function Profile({ user, errors }: { user: User; errors: FieldErrors }) {
         </FieldGroup>
       </Form>
     </Section>
+  )
+}
+
+const MAX_LINKS = 5
+
+/** Starts with what's saved and one empty line; the rest appear on request. */
+function Links({ saved, error }: { saved: string[]; error?: string }) {
+  const [shown, setShown] = useState(Math.min(saved.length + 1, MAX_LINKS))
+  return (
+    <FieldSet>
+      <FieldLegend>Links</FieldLegend>
+      <Field data-invalid={error ? true : undefined}>
+        {Array.from({ length: shown }, (_, i) => (
+          <Input
+            key={i}
+            name="links"
+            aria-label={`Link ${i + 1}`}
+            aria-invalid={error ? true : undefined}
+            inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder={i === 0 ? "github.com/you" : "Another link"}
+            defaultValue={saved[i]}
+          />
+        ))}
+        {error && <FieldError>{error}</FieldError>}
+      </Field>
+      {shown < MAX_LINKS && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={() => setShown(shown + 1)}
+        >
+          Add another link
+        </Button>
+      )}
+    </FieldSet>
   )
 }
 
@@ -310,7 +341,10 @@ function LayoutSample({ layout }: { layout: Layout }) {
   const block = "bg-muted-foreground/25"
   if (layout === "list")
     return (
-      <span aria-hidden="true" className="flex h-14 flex-col justify-between">
+      <span
+        aria-hidden="true"
+        className="flex h-14 w-full flex-col justify-between"
+      >
         {[0, 1, 2].map((i) => (
           <span key={i} className={`h-3 ${block}`} />
         ))}
@@ -318,14 +352,14 @@ function LayoutSample({ layout }: { layout: Layout }) {
     )
   if (layout === "grid")
     return (
-      <span aria-hidden="true" className="grid h-14 grid-cols-2 gap-1.5">
+      <span aria-hidden="true" className="grid h-14 w-full grid-cols-2 gap-1.5">
         {[0, 1, 2, 3].map((i) => (
           <span key={i} className={block} />
         ))}
       </span>
     )
   return (
-    <span aria-hidden="true" className="flex h-14 flex-col gap-1.5">
+    <span aria-hidden="true" className="flex h-14 w-full flex-col gap-1.5">
       <span className={`flex-1 ${block}`} />
       <span className={`h-3 ${block}`} />
     </span>

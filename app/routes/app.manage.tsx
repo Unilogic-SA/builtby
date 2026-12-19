@@ -355,7 +355,7 @@ function Proof({
           hint={`Put this inside the <head> of ${app.url} and deploy.`}
         />
         <CopyField
-          label="Or a DNS TXT record"
+          label="DNS TXT record"
           value={txtRecord}
           hint={`Add a TXT record on ${domain}, or on _builtby.${domain}.`}
         />

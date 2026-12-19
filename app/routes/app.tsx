@@ -180,7 +180,7 @@ export default function AppPage({
           <Face
             name={maker.name}
             imageKey={maker.avatarKey}
-            className="size-10 text-xl"
+            className="size-10 text-sm"
           />
           <span className="flex flex-col">
             <span className="font-medium">{maker.name}</span>

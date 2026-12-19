@@ -128,7 +128,7 @@ function CommentItem({
       <Face
         name={author.name}
         imageKey={author.avatarKey}
-        className="size-8 text-lg"
+        className="size-8 text-xs"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <p className="flex flex-wrap items-center gap-x-2 text-sm">

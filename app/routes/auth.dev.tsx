@@ -3,7 +3,7 @@
  * left out of production builds (see routes.ts), and the cookie it sets is
  * ignored there too (see session.server.ts).
  */
-import { asc } from "drizzle-orm"
+import { asc, notLike } from "drizzle-orm"
 import { data, Form, redirect } from "react-router"
 
 import { TextField } from "~/components/fields"
@@ -18,12 +18,15 @@ import type { Claims } from "~/server/token.server"
 
 import type { Route } from "./+types/auth.dev"
 
+export const meta = () => [{ title: "Developer sign-in | Built By" }]
+
 export async function loader() {
   if (!import.meta.env.DEV) throw data("Not found", { status: 404 })
   return {
     people: await db
       .select({ id: users.id, name: users.name, email: users.email })
       .from(users)
+      .where(notLike(users.handle, "sample-voter-%"))
       .orderBy(asc(users.createdAt))
       .limit(50),
   }

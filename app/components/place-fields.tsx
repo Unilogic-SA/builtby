@@ -20,7 +20,7 @@ export function PlaceFields({
 }) {
   const [based, setBased] = useState(defaults?.based ?? "sa")
   return (
-    <FieldGroup>
+    <FieldGroup className="gap-8">
       <Field>
         <FieldLabel id="based-label">Where are you based?</FieldLabel>
         <input type="hidden" name="based" value={based} />

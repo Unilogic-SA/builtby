@@ -175,6 +175,19 @@ export async function deleteAccount(db: Db, userId: string, now: number) {
     await db.delete(companies).where(eq(companies.id, id))
 
   await db.batch([
+    // Email can quote this person, so drop anything about them. This goes first:
+    // it finds those emails through the rows deleted below.
+    db
+      .delete(emailMessages)
+      .where(
+        or(
+          sql`${emailMessages.kind} = 'account' AND ${emailMessages.id} IN (SELECT message_id FROM email_deliveries WHERE recipient = ${userId})`,
+          sql`${emailMessages.id} IN (SELECT 'launch:' || id FROM apps WHERE owner_id = ${userId})`,
+          sql`${emailMessages.id} IN (SELECT 'update:' || updates.id FROM updates JOIN apps ON apps.id = updates.app_id WHERE apps.owner_id = ${userId})`,
+          sql`${emailMessages.id} IN (SELECT 'reply:' || id FROM comments WHERE user_id = ${userId})`,
+          sql`${emailMessages.id} IN (SELECT 'comment:' || id FROM comments WHERE user_id = ${userId})`
+        )
+      ),
     // Comments other people answered stay as an empty "removed" line so the
     // replies still make sense. The rest are deleted outright.
     db
@@ -189,16 +202,6 @@ export async function deleteAccount(db: Db, userId: string, now: number) {
       .update(comments)
       .set({ body: "", deletedAt: now, userId: null })
       .where(eq(comments.userId, userId)),
-    // Queued email can quote this person, so drop anything about them.
-    db
-      .delete(emailMessages)
-      .where(
-        or(
-          sql`${emailMessages.id} IN (SELECT 'launch:' || id FROM apps WHERE owner_id = ${userId})`,
-          sql`${emailMessages.id} IN (SELECT 'reply:' || id FROM comments WHERE user_id = ${userId})`,
-          sql`${emailMessages.id} IN (SELECT 'comment:' || id FROM comments WHERE user_id = ${userId})`
-        )
-      ),
     db.delete(users).where(eq(users.id, userId)),
   ])
   return [

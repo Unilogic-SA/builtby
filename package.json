@@ -13,6 +13,7 @@
     "db:migrate": "node scripts/migrate.ts",
     "db:seed": "node scripts/seed.ts",
     "db:reset": "node scripts/reset.ts",
+    "job": "node scripts/job.ts",
     "setup": "node scripts/setup.ts",
     "deploy": "cf deploy --no-provision"
   },

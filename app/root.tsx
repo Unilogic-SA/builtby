@@ -90,7 +90,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       title = "Nothing here"
       detail = "This page doesn't exist, or it has been taken down."
     } else if (typeof error.data === "string" && error.data) {
-      title = "You can't do that"
+      title = "That didn’t work"
       detail = error.data
     }
   } else if (import.meta.env.DEV && error instanceof Error) {

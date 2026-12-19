@@ -127,7 +127,7 @@ export async function queueWeeklyEmail(db: Db, now: number, appUrl: string) {
 
   const item = (app: (typeof launched)[number]) => ({
     title: app.name,
-    detail: `${app.tagline} By ${app.makerName}. ${plural(app.votes, "vote")}.`,
+    detail: `${app.tagline.replace(/[.!?]?$/, (end) => end || ".")} By ${app.makerName}. ${plural(app.votes, "vote")}.`,
     href: `${appUrl}/apps/${app.slug}`,
   })
   const winners = weeklyWinners(launched).map(({ app }) => app)

@@ -17,7 +17,7 @@ export function Face({
   imageKey: string | null
   className?: string
 }) {
-  const shared = cn("size-6 shrink-0 rounded-full", className)
+  const shared = cn("size-6 shrink-0 rounded-full text-[0.6rem]", className)
   return imageKey ? (
     <img
       src={mediaUrl(imageKey)}
@@ -30,7 +30,7 @@ export function Face({
       aria-hidden="true"
       className={cn(
         shared,
-        "inline-flex items-center justify-center bg-secondary text-[0.6em] font-semibold text-secondary-foreground"
+        "inline-flex items-center justify-center bg-secondary font-semibold text-secondary-foreground"
       )}
     >
       {initials(name)}

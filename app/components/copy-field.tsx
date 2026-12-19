@@ -39,10 +39,7 @@ export function CopyField({
           onFocus={(event) => event.currentTarget.select()}
         />
         <InputGroupAddon align="inline-end">
-          <InputGroupButton
-            onClick={copy}
-            aria-label={`Copy ${label.toLowerCase()}`}
-          >
+          <InputGroupButton onClick={copy} aria-label={`Copy ${label}`}>
             <HugeiconsIcon
               icon={copied ? Tick02Icon : Copy01Icon}
               strokeWidth={2}

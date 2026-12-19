@@ -4,10 +4,11 @@ export function loader() {
   const body = `User-agent: *
 Disallow: /api/
 Disallow: /auth/
-Disallow: /admin
-Disallow: /settings
-Disallow: /dashboard
-Disallow: /report
+Disallow: /admin$
+Disallow: /settings$
+Disallow: /settings/
+Disallow: /dashboard$
+Disallow: /report?
 Disallow: /apps/*/edit
 Disallow: /apps/*/manage
 

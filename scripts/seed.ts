@@ -48,6 +48,7 @@ function random(seed: number) {
 statements.push(
   "DELETE FROM email_messages WHERE id LIKE 'seed-%'",
   "DELETE FROM admin_alerts WHERE id LIKE 'seed-%'",
+  "DELETE FROM reports WHERE id LIKE 'seed-%'",
   "DELETE FROM companies WHERE id LIKE 'seed-%'",
   "DELETE FROM users WHERE id LIKE 'seed-%'"
 )
@@ -81,6 +82,18 @@ for (const [i, person] of PEOPLE.entries()) {
     updated_at: now,
   })
 }
+
+// Matches ADMIN_EMAILS in .env.example, so /admin opens for this person.
+insert("users", {
+  id: "seed-admin",
+  email: "admin@example.com",
+  handle: "sample-admin",
+  name: "Sample Admin",
+  based: "sa",
+  province: "gauteng",
+  created_at: now - 200 * DAY,
+  updated_at: now,
+})
 
 // People who only vote. Nobody sees their pages unless they look.
 const VOTERS = 70
@@ -282,6 +295,25 @@ for (const [i, person] of PEOPLE.entries()) {
     )
   }
 }
+
+insert("reports", {
+  id: "seed-report",
+  reporter_id: "seed-pieter",
+  target_type: "app",
+  target_id: "seed-loadmate",
+  target_path: "/apps/loadmate",
+  reason: "broken",
+  details: "It's been giving me an error since Thursday.",
+  created_at: now - 5 * HOUR,
+})
+insert("admin_alerts", {
+  id: "seed-alert",
+  kind: "vote-burst",
+  app_id: "seed-ryd",
+  message: "6 new accounts voted for Ryd within an hour.",
+  dedupe_key: "seed-alert",
+  created_at: now - 3 * HOUR,
+})
 
 runSql(statements)
 

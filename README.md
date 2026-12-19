@@ -31,7 +31,7 @@ npm run setup   # makes .env, the local database and sample data (about a minute
 npm run dev     # http://localhost:5173
 ```
 
-To sign in, choose **Developer sign-in** and pick someone from the sample data. That page only exists in development. Emails are printed to the terminal.
+To sign in, choose **Developer sign-in** and pick someone from the sample data. That page only exists in development. Sample Admin can also open `/admin`. Emails are printed to the terminal.
 
 | Command              | What it does                                         |
 | -------------------- | ---------------------------------------------------- |
@@ -46,14 +46,14 @@ To sign in, choose **Developer sign-in** and pick someone from the sample data. 
 
 **Windows:** if you see `unable to open database file`, your project folder's path is too long. Set `LOCAL_STATE_DIR` in `.env` to a short folder such as `C:/builtby-state`.
 
-**Scheduled jobs** don't run by themselves in development. Run one by opening its address while the site is running:
+**Scheduled jobs** don't run by themselves in development. With the site running, start one from another terminal:
 
-| Job                | Address                                                                                |
-| ------------------ | -------------------------------------------------------------------------------------- |
-| Live checks        | `http://localhost:5173/cdn-cgi/handler/scheduled?cron=*/15+*+*+*+*&time=1800000000000` |
-| Launches and email | `http://localhost:5173/cdn-cgi/handler/scheduled?cron=*/15+*+*+*+*&time=1800000900000` |
-| Monday badges      | `http://localhost:5173/cdn-cgi/handler/scheduled?cron=5+22+*+*+SUN`                    |
-| Weekly email       | `http://localhost:5173/cdn-cgi/handler/scheduled?cron=0+5+*+*+MON`                     |
+```sh
+npm run job checks   # live checks
+npm run job email    # announce launches and send queued email
+npm run job awards   # Monday's badges, for the week before
+npm run job weekly   # queue the "Built in SA this week" email
+```
 
 ## How it's put together
 

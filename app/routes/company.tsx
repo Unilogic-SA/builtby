@@ -160,7 +160,7 @@ export default function CompanyPage({
                 <Face
                   name={person.name}
                   imageKey={person.avatarKey}
-                  className="size-8 text-lg"
+                  className="size-8 text-xs"
                 />
                 <Link
                   to={`/${person.handle}`}
@@ -187,7 +187,7 @@ export default function CompanyPage({
               <Face
                 name={person.name}
                 imageKey={person.avatarKey}
-                className="size-10 text-xl"
+                className="size-10 text-sm"
               />
               <div className="min-w-0 flex-1">
                 <Link

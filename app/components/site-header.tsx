@@ -99,7 +99,7 @@ function AccountMenu({ viewer }: { viewer: HeaderViewer | null }) {
           <Face
             name={viewer.name}
             imageKey={viewer.avatarKey}
-            className="size-7 text-sm"
+            className="size-7 text-[0.65rem]"
           />
         ) : (
           <HugeiconsIcon icon={Menu01Icon} strokeWidth={2} />
