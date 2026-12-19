@@ -1,0 +1,117 @@
+import { env } from "cloudflare:workers"
+import {
+  isRouteErrorResponse,
+  Links,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+  useRouteLoaderData,
+} from "react-router"
+
+import { LinkButton } from "~/components/link-button"
+import { SiteFooter } from "~/components/site-footer"
+import { SiteHeader } from "~/components/site-header"
+import { themeScript } from "~/components/theme"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "~/components/ui/empty"
+import { Toaster } from "~/components/ui/toast"
+import { getViewer, sessionMiddleware } from "~/server/session.server"
+
+import type { Route } from "./+types/root"
+import "./app.css"
+
+export const middleware = [sessionMiddleware]
+
+export function loader({ context }: Route.LoaderArgs) {
+  const viewer = getViewer(context)
+  return {
+    origin: env.APP_URL,
+    viewer: viewer && {
+      id: viewer.user?.id ?? null,
+      handle: viewer.user?.handle ?? null,
+      name: viewer.user?.name ?? viewer.claims.name ?? "You",
+      avatarKey: viewer.user?.avatarKey ?? null,
+      isAdmin: viewer.isAdmin,
+    },
+  }
+}
+
+export const links = () => [
+  { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+]
+
+export function Layout({ children }: { children: React.ReactNode }) {
+  const data = useRouteLoaderData<typeof loader>("root")
+  return (
+    <html lang="en-ZA" suppressHydrationWarning>
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <Meta />
+        <Links />
+      </head>
+      <body>
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-background focus:p-3"
+        >
+          Skip to content
+        </a>
+        <Toaster>
+          <div className="flex min-h-svh flex-col">
+            <SiteHeader viewer={data?.viewer ?? null} />
+            <main id="main">{children}</main>
+            <SiteFooter />
+          </div>
+        </Toaster>
+        <ScrollRestoration />
+        <Scripts />
+      </body>
+    </html>
+  )
+}
+
+export default function App() {
+  return <Outlet />
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  let title = "Something went wrong"
+  let detail = "That's on us, not you. Try again in a moment."
+  if (isRouteErrorResponse(error)) {
+    if (error.status === 404) {
+      title = "Nothing here"
+      detail = "This page doesn't exist, or it has been taken down."
+    } else if (typeof error.data === "string" && error.data) {
+      title = "You can't do that"
+      detail = error.data
+    }
+  } else if (import.meta.env.DEV && error instanceof Error) {
+    detail = error.stack ?? error.message
+  }
+  return (
+    <Empty className="py-24">
+      <title>{`${title} | Built By`}</title>
+      <EmptyHeader>
+        <EmptyTitle>
+          <h1>{title}</h1>
+        </EmptyTitle>
+        <EmptyDescription className="whitespace-pre-wrap">
+          {detail}
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <LinkButton to="/" variant="outline">
+          See what's launching
+        </LinkButton>
+      </EmptyContent>
+    </Empty>
+  )
+}
