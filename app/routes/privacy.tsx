@@ -23,7 +23,7 @@ export default function Privacy() {
       <PageHeader title="Privacy">
         We keep as little as the site needs, we don't sell any of it, and you
         can download or delete it yourself. This policy follows South Africa's
-        Protection of Personal Information Act (POPIA). Last changed on 19
+        Protection of Personal Information Act (POPIA). Last changed on 25
         December 2026.
       </PageHeader>
 
@@ -40,7 +40,9 @@ export default function Privacy() {
         <div className="flex flex-col gap-4">
           <p>
             From GitHub or Google we get your name, email address and profile
-            picture. We also keep:
+            picture. If you sign in with an email address and a password
+            instead, we get only the address: Supabase checks the password, and
+            we never store it. We also keep:
           </p>
           <ul className="flex list-disc flex-col gap-2 pl-5">
             <li>
@@ -57,8 +59,11 @@ export default function Privacy() {
           </ul>
           <p>
             Your page, apps, updates and comments are public. Your email
-            address, votes, follows and reports are not. Two cookies keep you
-            signed in, and they do nothing else.
+            address, votes, follows and reports are not. So that links to your
+            page look good when they're shared, your browser draws a picture
+            with your name, place and photo, and we keep it with your page.
+            Cookies keep you signed in, and remember a vote you were busy with
+            while you signed in. They do nothing else.
           </p>
         </div>
       </Section>

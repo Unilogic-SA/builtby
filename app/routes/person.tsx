@@ -7,6 +7,8 @@ import { Face, mediaUrl } from "~/components/face"
 import { FollowButton } from "~/components/follow-button"
 import { LinkButton } from "~/components/link-button"
 import { Prose, Section } from "~/components/page"
+import { ShareButton } from "~/components/share"
+import { ShareCardMaker } from "~/components/share-card"
 import { Badge } from "~/components/ui/badge"
 import {
   Empty,
@@ -19,17 +21,24 @@ import { formatDate, formatPlace, plural } from "~/lib/format"
 import { pageMeta } from "~/lib/meta"
 import { OPEN_TO } from "~/lib/options"
 import { displayHost } from "~/lib/url"
+import { personCardToDraw } from "~/server/cards.server"
 import { listMemberships } from "~/server/companies.server"
 import { listByMaker } from "~/server/feed.server"
 import { userFollowState } from "~/server/follows.server"
-import { findPerson } from "~/server/people.server"
-import { db, getUser } from "~/server/session.server"
+import { findPerson, handleState } from "~/server/people.server"
+import { db, getUser, getViewer } from "~/server/session.server"
 
 import type { Route } from "./+types/person"
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const person = await findPerson(db, params.handle)
-  if (!person) throw data("Not found", { status: 404 })
+  if (!person) {
+    // Nobody lives here yet, so a visitor can have the address.
+    const { free } = await handleState(db, params.handle)
+    const freeHandle =
+      free && !getViewer(context) ? params.handle.toLowerCase() : null
+    throw data({ freeHandle }, { status: 404 })
+  }
   if (person.handle !== params.handle) throw redirect(`/${person.handle}`, 301)
   const viewer = getUser(context)
   const now = Date.now()
@@ -38,12 +47,14 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     userFollowState(db, person.id, viewer?.id ?? null),
     listMemberships(db, person.id),
   ])
+  const isSelf = viewer?.id === person.id
   return {
     now,
     apps,
     follow,
     companies,
-    isSelf: viewer?.id === person.id,
+    isSelf,
+    card: isSelf ? personCardToDraw(person) : null,
     // Only what the page shows: the email address must never leave the server.
     person: {
       id: person.id,
@@ -60,6 +71,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       bannerKey: person.bannerKey,
       layout: person.layout,
       avatarKey: person.avatarKey,
+      cardKey: person.cardKey,
       createdAt: person.createdAt,
     },
   }
@@ -71,6 +83,7 @@ export const meta: Route.MetaFunction = ({ loaderData, matches }) => {
   if (!loaderData) return [{ title: "Not found | Built By" }]
   const { person, apps } = loaderData
   const { origin } = matches[0].loaderData
+  const picture = person.cardKey ?? person.avatarKey
   return pageMeta({
     title: person.name,
     description:
@@ -78,8 +91,10 @@ export const meta: Route.MetaFunction = ({ loaderData, matches }) => {
       `${person.name} builds web apps${person.place ? ` from ${person.place}` : ""}. See ${plural(apps.length, "app")} on Built By.`,
     path: `/${person.handle}`,
     origin,
-    image: person.avatarKey && origin + mediaUrl(person.avatarKey),
-    card: person.avatarKey ? "summary" : undefined, // a small square picture
+    image: picture && origin + mediaUrl(picture),
+    sized: person.cardKey !== null,
+    // Without a card, their photo is shown as a small square.
+    card: picture && !person.cardKey ? "summary" : undefined,
     facts: {
       "@type": "ProfilePage",
       mainEntity: {
@@ -98,6 +113,7 @@ export default function Person({ loaderData }: Route.ComponentProps) {
   const { person, apps, follow, companies, isSelf, now } = loaderData
   return (
     <div data-accent={person.accent}>
+      <ShareCardMaker card={loaderData.card} />
       <div
         data-banner={person.banner}
         className="banner h-32 overflow-hidden border-b sm:h-48"
@@ -131,6 +147,11 @@ export default function Person({ loaderData }: Route.ComponentProps) {
                   following={follow.following}
                 />
               )}
+              <ShareButton
+                path={`/${person.handle}`}
+                text={`What ${person.name} is building`}
+                iconOnly
+              />
             </div>
           </div>
           <div className="flex flex-col gap-4">

@@ -1,4 +1,5 @@
-import { Form, Link } from "react-router"
+import { useEffect, useRef } from "react"
+import { Form, Link, useSubmit } from "react-router"
 
 import { AppList } from "~/components/app-list"
 import { SelectField, TextField } from "~/components/fields"
@@ -38,22 +39,48 @@ export function readFilters(params: URLSearchParams): DirectoryFilters {
   }
 }
 
+const FILTERS = ["q", "province", "category", "stage"] as const
+
+/** Choosing from a list applies it straight away. Typing waits for Enter. */
 export function DirectoryFiltersForm({
   filters,
 }: {
   filters: DirectoryFilters
 }) {
-  const key = JSON.stringify(filters)
+  const form = useRef<HTMLFormElement>(null)
+  const submit = useSubmit()
+  // Going back, or clearing, changes the address first. The form follows.
+  useEffect(() => {
+    for (const name of FILTERS) {
+      const field = form.current?.elements.namedItem(name)
+      if (field) (field as HTMLInputElement).value = filters[name] ?? ""
+    }
+  }, [filters])
   return (
-    <Form key={key} action="/directory" className="flex flex-col gap-6">
-      <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-4">
+    <Form
+      ref={form}
+      action="/directory"
+      preventScrollReset
+      className="flex flex-col gap-6"
+      onChange={(event) => {
+        if (event.target instanceof HTMLSelectElement)
+          void submit(event.currentTarget, { preventScrollReset: true })
+      }}
+    >
+      <div className="flex items-end gap-3">
         <TextField
           label="Search"
           name="q"
           type="search"
+          enterKeyHint="search"
           defaultValue={filters.q}
-          placeholder="App, person or tag"
+          placeholder="App, person, tag or tool"
         />
+        <Button type="submit" variant="outline">
+          Search
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3 [&>:last-child]:col-span-2 sm:[&>:last-child]:col-span-1">
         <SelectField
           label="Province"
           name="province"
@@ -62,33 +89,29 @@ export function DirectoryFiltersForm({
           defaultValue={filters.province ?? ""}
         />
         <SelectField
-          label="Category"
-          name="category"
-          empty="Any category"
-          options={CATEGORIES}
-          defaultValue={filters.category ?? ""}
-        />
-        <SelectField
           label="Stage"
           name="stage"
           empty="Any stage"
           options={STAGES}
           defaultValue={filters.stage ?? ""}
         />
+        <SelectField
+          label="Category"
+          name="category"
+          empty="Any category"
+          options={CATEGORIES}
+          defaultValue={filters.category ?? ""}
+        />
       </div>
-      <div className="flex gap-2">
-        <Button type="submit" variant="outline">
-          Show apps
-        </Button>
-        {(filters.q ||
-          filters.province ||
-          filters.category ||
-          filters.stage) && (
-          <LinkButton to="/directory" variant="ghost">
-            Clear
-          </LinkButton>
-        )}
-      </div>
+      {FILTERS.some((name) => filters[name]) && (
+        <Link
+          to="/directory"
+          preventScrollReset
+          className="self-start text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          Clear filters
+        </Link>
+      )}
     </Form>
   )
 }

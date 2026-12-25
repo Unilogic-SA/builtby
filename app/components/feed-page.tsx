@@ -1,5 +1,7 @@
 import { NavLink } from "react-router"
 
+import { useViewer } from "~/components/app-list"
+import { ClaimHandle } from "~/components/handle-field"
 import { LinkButton } from "~/components/link-button"
 import { Page, PageHeader } from "~/components/page"
 import {
@@ -25,12 +27,16 @@ export function FeedPage({
   children: React.ReactNode
   note?: React.ReactNode
 }) {
+  const viewer = useViewer()
   return (
     <Page>
-      <PageHeader title="Working web apps, built by South Africans">
-        Every app here is live, checked daily, and proven to belong to the
-        person who made it.
-      </PageHeader>
+      <div className="flex flex-col gap-8">
+        <PageHeader title="Working web apps, built by South Africans">
+          Every app here is live, checked daily, and proven to belong to the
+          person who made it.
+        </PageHeader>
+        {!viewer && <ClaimHandle />}
+      </div>
       <div className="flex flex-col">
         <nav aria-label="Feeds" className="flex gap-6">
           {TABS.map(({ to, label }) => (
@@ -38,6 +44,7 @@ export function FeedPage({
               key={to}
               to={to}
               end
+              prefetch="intent"
               preventScrollReset
               className={({ isActive }) =>
                 cn(

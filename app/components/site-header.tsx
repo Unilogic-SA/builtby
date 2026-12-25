@@ -45,6 +45,7 @@ export function SiteHeader({ viewer }: { viewer: HeaderViewer | null }) {
               key={to}
               to={to}
               end
+              prefetch="intent"
               className={({ isActive }) =>
                 cn(
                   "py-2 text-muted-foreground transition-colors hover:text-foreground",

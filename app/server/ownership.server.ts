@@ -1,67 +1,99 @@
-/**
- * Proving an app is yours. Either works:
- *
- *   a meta tag on the app's page
- *     <meta name="builtby-verification" content="TOKEN">
- *   a DNS TXT record on the app's domain, or on _builtby.<domain>
- *     builtby-verification=TOKEN
- */
+/** Looks for proof that an app belongs to someone. The rules: ~/lib/proof.ts */
+import type { Proof } from "~/db/client.server"
+import {
+  fileProves,
+  isOurTxt,
+  linkProves,
+  linksElsewhere,
+  PROOF_FILE,
+  txtRecordFor,
+} from "~/lib/proof"
 import { urlKey } from "~/lib/url"
 
-import { readPage, VERIFY_META } from "./metadata.server"
+import { readLimited, visit } from "./fetching.server"
+import { readPage } from "./metadata.server"
 import type { PageInfo } from "./metadata.server"
 
-export const metaTagFor = (token: string) =>
-  `<meta name="${VERIFY_META}" content="${token}">`
-export const txtRecordFor = (token: string) => `${VERIFY_META}=${token}`
-
 export interface OwnershipResult {
-  method: "meta" | "dns" | null
+  method: Proof | null
   page: PageInfo
   message: string
 }
 
-export async function checkOwnership(app: {
-  url: string
-  verifyToken: string
-}): Promise<OwnershipResult> {
-  const [page, txt] = await Promise.all([
-    readPage(app.url),
+const siteOf = (address: string) => urlKey(new URL(address)).split("/")[0]
+
+export async function checkOwnership(
+  app: { url: string; slug: string; verifyToken: string },
+  handle: string,
+  origin: string,
+  /** The app's page, when it has only just been read. */
+  known?: PageInfo
+): Promise<OwnershipResult> {
+  const [page, file, txt] = await Promise.all([
+    known ?? readPage(app.url),
+    readProofFile(app.url),
     findTxt(new URL(app.url).hostname),
   ])
-  if (txt.includes(txtRecordFor(app.verifyToken))) {
-    return { method: "dns", page, message: "Found your DNS record." }
+  // Only the app's own address counts. If the page redirects to a different
+  // site, that site's owner is who would be proving something.
+  const sameSite = siteOf(page.finalUrl) === siteOf(app.url)
+  const found = (method: Proof, what: string) => ({
+    method,
+    page,
+    message: `Found your ${what}.`,
+  })
+  if (txt.includes(txtRecordFor(app.verifyToken)))
+    return found("dns", "DNS record")
+  if (file && fileProves(file, origin, handle)) return found("file", "file")
+  if (sameSite && linkProves(page.me, origin, { handle, slug: app.slug }))
+    return found("link", "line")
+  return {
+    method: null,
+    page,
+    message: explain(page, { sameSite, txt, origin, handle }),
   }
-
-  // A tag only counts on the app's own address. If the page redirects to a
-  // different site, that site's owner is who would be proving something.
-  const sameSite =
-    urlKey(new URL(page.finalUrl)).split("/")[0] ===
-    urlKey(new URL(app.url)).split("/")[0]
-  if (sameSite && page.verification.includes(app.verifyToken)) {
-    return { method: "meta", page, message: "Found your meta tag." }
-  }
-
-  return { method: null, page, message: explain(page, sameSite, txt) }
 }
 
-function explain(page: PageInfo, sameSite: boolean, txt: string[]): string {
-  if (page.verification.length > 0) {
-    return "We found a Built By tag, but with a different code. Copy the tag again and replace the old one."
+function explain(
+  page: PageInfo,
+  seen: { sameSite: boolean; txt: string[]; origin: string; handle: string }
+): string {
+  if (linksElsewhere(page.me, seen.origin)) {
+    return `Your site links to a different page on Built By. The line should end in /${seen.handle}.`
   }
-  if (txt.some((record) => record.startsWith(`${VERIFY_META}=`))) {
+  if (seen.txt.some(isOurTxt)) {
     return "We found a Built By DNS record, but with a different code. Copy the record again and replace the old one."
   }
-  if (!sameSite) {
+  if (!seen.sameSite) {
     return "Your address redirects to a different site. Change the app's address to where it ends up, or use the DNS record."
   }
   if (page.status === null) {
-    return "Your site didn't answer. Check that it's up, then try again."
+    return "Your site didn't answer. Check that it's up."
   }
   if (page.status >= 400) {
-    return `Your site answered with an error (${page.status}), so we couldn't read the tag. The DNS record works even if your site blocks robots.`
+    return `Your site answered with an error (${page.status}), so we couldn't read it. The DNS record works even if your site blocks robots.`
   }
-  return "We couldn't find the tag or the DNS record yet. Make sure the tag is in the page's HTML and deployed. DNS changes can take up to an hour."
+  return "Not there yet. Check that the change is deployed."
+}
+
+/** https://yourapp.co.za/builtby.txt, or null when there isn't one. */
+async function readProofFile(appUrl: string): Promise<string | null> {
+  const address = new URL(`/${PROOF_FILE}`, appUrl).toString()
+  const { status, finalUrl, response } = await visit(address, {
+    accept: "text/plain",
+    timeout: 6000,
+  })
+  const isText = !response?.headers.get("Content-Type")?.includes("html")
+  if (!response || status !== 200 || !isText) {
+    await response?.body?.cancel()
+    return null
+  }
+  if (siteOf(finalUrl) !== siteOf(appUrl)) {
+    await response.body?.cancel()
+    return null
+  }
+  const bytes = await readLimited(response, 4096).catch(() => null)
+  return bytes && new TextDecoder().decode(bytes)
 }
 
 /** TXT records through Cloudflare's DNS-over-HTTPS resolver. */

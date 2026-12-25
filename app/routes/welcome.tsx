@@ -1,6 +1,7 @@
 import { data, Form, Link, redirect } from "react-router"
 
 import { CheckboxField, TextField } from "~/components/fields"
+import { HandleField } from "~/components/handle-field"
 import { Page, PageHeader } from "~/components/page"
 import { PlaceFields } from "~/components/place-fields"
 import { SubmitButton } from "~/components/submit-button"
@@ -11,17 +12,25 @@ import { parseForm, welcomeSchema } from "~/server/forms.server"
 import { saveRemoteImage } from "~/server/media.server"
 import { createUser, isHandleFree, suggestHandle } from "~/server/people.server"
 import { db, getViewer } from "~/server/session.server"
+import { doWhatWasWaiting } from "~/server/signin.server"
+import { signInMethods } from "~/server/supabase.server"
 
 import type { Route } from "./+types/welcome"
 
 export function loader({ request, context }: Route.LoaderArgs) {
   const viewer = getViewer(context)
-  const next = safeNext(new URL(request.url).searchParams.get("next"))
-  if (!viewer) throw redirect(`/signin?next=${encodeURIComponent(next)}`)
+  const url = new URL(request.url)
+  const next = safeNext(url.searchParams.get("next"))
+  if (!viewer) {
+    const back = encodeURIComponent(url.pathname + url.search)
+    throw redirect(`/signin?next=${back}`)
+  }
   if (viewer.user) throw redirect(next)
+  // The handle they claimed on the way in, or a guess from their name.
+  const claimed = url.searchParams.get("handle")?.slice(0, 30)
   return {
     name: viewer.claims.name ?? "",
-    handle: suggestHandle(viewer.claims),
+    handle: claimed || suggestHandle(viewer.claims),
   }
 }
 
@@ -30,6 +39,12 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!viewer) throw redirect("/signin")
   const next = safeNext(new URL(request.url).searchParams.get("next"))
   if (viewer.user) throw redirect(next)
+
+  // Someone with only a password may join while that's switched on, and so
+  // while Supabase makes sure their email address is really theirs.
+  if (!viewer.claims.vouched && !(await signInMethods()).includes("email")) {
+    throw data("Email sign-up isn't open right now.", { status: 403 })
+  }
 
   const form = parseForm(welcomeSchema, await request.formData())
   if (!form.ok) return data({ errors: form.errors }, { status: 400 })
@@ -47,13 +62,16 @@ export async function action({ request, context }: Route.ActionArgs) {
     form.value
   const picture = viewer.claims.avatarUrl
   const avatarKey = picture ? await saveRemoteImage(picture, "avatar") : null
-  await createUser(
+  const user = await createUser(
     db,
     viewer.claims,
     { handle, name, based, province, city, country, notifyWeekly, avatarKey },
     Date.now()
   )
-  return redirect(next === "/" ? `/${handle}` : next)
+  const headers = new Headers()
+  for (const cookie of await doWhatWasWaiting(request, user))
+    headers.append("Set-Cookie", cookie)
+  return redirect(next === "/" ? `/${handle}` : next, { headers })
 }
 
 export const meta: Route.MetaFunction = ({ matches }) =>
@@ -78,16 +96,9 @@ export default function Welcome({
       </PageHeader>
       <Form method="post">
         <FieldGroup>
-          <TextField
-            label="Handle"
-            name="handle"
-            hint="Your page will be builtby.co.za/your-handle."
+          <HandleField
             defaultValue={loaderData.handle}
-            autoCapitalize="none"
-            autoComplete="username"
-            spellCheck={false}
-            maxLength={30}
-            required
+            hint="Letters, numbers and dashes."
             error={errors.handle}
           />
           <TextField

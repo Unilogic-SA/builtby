@@ -189,7 +189,7 @@ for (const [i, app] of APPS.entries()) {
     preview_key: previewKey,
     verify_token: `seed-token-${i}`,
     verified_at: Math.min(launchAt, now) - DAY,
-    verify_method: i % 3 === 0 ? "dns" : "meta",
+    verified_by: i % 3 === 0 ? "dns" : "link",
     launch_at: launchAt,
     launch_notified_at: launchAt <= now ? launchAt : null,
     last_checked_at: now - 2 * HOUR,

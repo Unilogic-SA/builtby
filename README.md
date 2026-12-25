@@ -6,7 +6,7 @@ It isn't a design portfolio. Every app listed is live, checked every day, and pr
 
 - **Personal pages** at `builtby.co.za/<handle>`
 - **Launches** with Latest, This week and Trending
-- **Proof and live checks**: a meta tag or DNS record, then one request a day
+- **Proof and live checks**: a line of HTML, a file or a DNS record, then one request a day
 - **Comments, follows, changelogs, companies** and a directory by province, category and stage
 
 ## Ranking, in full
@@ -70,13 +70,13 @@ supabase/        one small function that deletes sign-in records
 tests/           unit tests, and tests against a real local D1 database
 ```
 
-| Job                              | Service                            |
-| -------------------------------- | ---------------------------------- |
-| App, API and scheduled jobs      | Cloudflare Workers                 |
-| Data                             | Cloudflare D1                      |
-| Images                           | Cloudflare R2                      |
-| Signing in with GitHub or Google | Supabase Auth                      |
-| Email                            | Resend, behind one small interface |
+| Job                                     | Service                            |
+| --------------------------------------- | ---------------------------------- |
+| App, API and scheduled jobs             | Cloudflare Workers                 |
+| Data                                    | Cloudflare D1                      |
+| Images                                  | Cloudflare R2                      |
+| Signing in with GitHub, Google or email | Supabase Auth                      |
+| Email                                   | Resend, behind one small interface |
 
 The reasons behind these choices, with measurements, are in [docs/decisions.md](docs/decisions.md).
 
@@ -97,12 +97,14 @@ The reasons behind these choices, with measurements, are in [docs/decisions.md](
    Put the database's `uuid` in `cloudflare.config.ts` and in the `release` script in `package.json`.
 
 2. **Supabase.** Make a project, then:
-   - under Authentication > Sign In / Providers, turn on GitHub and Google with their client ids and secrets, and turn Email off;
+   - under Authentication > Sign In / Providers, turn on GitHub and Google with their client ids and secrets, and leave Email on with **Confirm email** switched on;
+   - under Authentication > Emails, set up custom SMTP (Resend works: host `smtp.resend.com`, user `resend`, an API key as the password), and paste in the two templates from [`supabase/templates`](supabase/templates). Without this, Supabase only emails your own team. People type a code from these emails, so the templates must include `{{ .Token }}`;
+   - under Authentication > Rate Limits, raise the hourly limits for emails and sign-ins. Everyone's requests reach Supabase from the Worker, so they share its limits;
    - under Authentication > URL Configuration, set the Site URL to your site's address and add `<your address>/auth/callback` as a redirect URL.
 
    Deploy the small function that removes someone's sign-in record when they delete their account: `npx supabase functions deploy delete-account --project-ref <your project>`.
 
-   Put the project URL and publishable key in `cloudflare.config.ts`. Both are public values. The sign-in page shows each provider within a minute of it being turned on, and says "Sign-in opens soon" until then.
+   Put the project URL and publishable key in `cloudflare.config.ts`. Both are public values. The sign-in page shows each way to sign in within a minute of it being turned on, and says "Sign-in opens soon" until then. Email only appears while **Confirm email** is on: otherwise anyone could take an account in someone else's name.
 
 3. **Resend.** Verify your domain, then set `EMAIL_FROM` in `cloudflare.config.ts`. Until there's an API key, email waits in the queue.
 
@@ -130,6 +132,10 @@ The reasons behind these choices, with measurements, are in [docs/decisions.md](
 ## Contributing
 
 Yes please. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Credits
+
+Tool logos come from [Simple Icons](https://simpleicons.org) (CC0), [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT) and [Devicon](https://devicon.dev) (MIT), and belong to their owners. To add a tool, add a line to [`app/lib/tools.ts`](app/lib/tools.ts) and run [`scripts/tool-icons.ts`](scripts/tool-icons.ts).
 
 ## Licence
 

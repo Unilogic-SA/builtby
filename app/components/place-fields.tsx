@@ -37,7 +37,7 @@ export function PlaceFields({
           <ToggleGroupItem value="abroad">Abroad</ToggleGroupItem>
         </ToggleGroup>
       </Field>
-      <div className="grid gap-10 sm:grid-cols-2 sm:gap-6">
+      <div className="grid gap-8 sm:grid-cols-2 sm:gap-6">
         {based === "sa" ? (
           <SelectField
             key="province"

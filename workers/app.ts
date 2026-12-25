@@ -43,6 +43,18 @@ function isForeignPost(request: Request, url: URL) {
   return origin !== null && origin !== url.origin
 }
 
+/**
+ * Files that are the same for everyone, signed in or not. They're answered
+ * without cookies, so a page full of pictures never looks up who's asking.
+ */
+const SHARED = /^\/(media|badge)\/|^\/(sitemap\.xml|robots\.txt)$/
+
+function withoutCookies(request: Request) {
+  const headers = new Headers(request.headers)
+  headers.delete("Cookie")
+  return new Request(request, { headers })
+}
+
 /** The address to cache under, or null when the response is personal. */
 function cacheKey(request: Request, url: URL): Request | null {
   if (import.meta.env.DEV || request.method !== "GET") return null
@@ -56,8 +68,11 @@ function cacheKey(request: Request, url: URL): Request | null {
 }
 
 export default {
-  async fetch(request, _env, ctx) {
-    const url = new URL(request.url)
+  async fetch(incoming, _env, ctx) {
+    const url = new URL(incoming.url)
+    const request = SHARED.test(url.pathname)
+      ? withoutCookies(incoming)
+      : incoming
     if (url.hostname.startsWith("www.")) {
       url.hostname = url.hostname.slice(4)
       return Response.redirect(url.toString(), 301)

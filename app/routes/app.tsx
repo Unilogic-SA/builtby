@@ -4,13 +4,16 @@ import { env } from "cloudflare:workers"
 import { data, Link, redirect } from "react-router"
 
 import { AwardBadge } from "~/components/award-badge"
-import { Comments } from "~/components/comments"
+import { Comments, countComments } from "~/components/comments"
 import { Face, Logo, mediaUrl } from "~/components/face"
 import { FollowButton } from "~/components/follow-button"
 import { Heartbeat } from "~/components/heartbeat"
 import { LinkButton } from "~/components/link-button"
 import { LiveMark } from "~/components/live-mark"
 import { Page, Prose, Section } from "~/components/page"
+import { ShareButton } from "~/components/share"
+import { ShareCardMaker } from "~/components/share-card"
+import { ToolIcon } from "~/components/tool-icon"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { buttonVariants } from "~/components/ui/button"
 import { VoteButton } from "~/components/vote-button"
@@ -23,8 +26,11 @@ import {
 } from "~/lib/format"
 import { pageMeta } from "~/lib/meta"
 import { CATEGORIES, STAGES } from "~/lib/options"
+import { findTool } from "~/lib/tools"
 import { displayHost } from "~/lib/url"
+import { cn } from "~/lib/utils"
 import { findApp, hasLaunched, listScreenshots } from "~/server/apps.server"
+import { appCardToDraw } from "~/server/cards.server"
 import { checkHistory } from "~/server/checks.server"
 import {
   addComment,
@@ -80,13 +86,16 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     ])
   // The verification code is a secret between us and the owner.
   const { verifyToken: _token, urlKey: _key, ...shown } = app
+  const isOwner = viewerId === app.ownerId
   return {
     now,
     app: { ...shown, ...vote },
+    tools: app.builtWith.map((name) => findTool(name) ?? { name, icon: "" }),
+    card: isOwner ? appCardToDraw(app, maker) : null,
     maker: { ...maker, place: formatPlace(maker) },
     company,
     isPublic,
-    isOwner: viewerId === app.ownerId,
+    isOwner,
     follow,
     screenshots,
     history,
@@ -134,12 +143,14 @@ export const meta: Route.MetaFunction = ({ loaderData, matches }) => {
   if (!loaderData) return [{ title: "Not found | Built By" }]
   const { app, maker, isPublic } = loaderData
   const { origin } = matches[0].loaderData
+  const picture = app.cardKey ?? app.previewKey
   return pageMeta({
     title: `${app.name} by ${maker.name}`,
     description: app.tagline,
     path: `/apps/${app.slug}`,
     origin,
-    image: app.previewKey && origin + mediaUrl(app.previewKey),
+    image: picture && origin + mediaUrl(picture),
+    sized: app.cardKey !== null,
     noIndex: !isPublic || app.hiddenAt !== null,
     // Real facts only. Upvotes aren't reviews, so no star rating is claimed.
     facts: {
@@ -172,6 +183,7 @@ export default function AppPage({
   const path = `/apps/${app.slug}`
   return (
     <Page className="gap-12">
+      <ShareCardMaker card={loaderData.card} />
       {!isPublic && (
         <Alert>
           <AlertDescription>
@@ -226,7 +238,11 @@ export default function AppPage({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <a href={app.url} rel="ugc noopener" className={buttonVariants({})}>
+          <a
+            href={app.url}
+            rel="ugc noopener"
+            className={cn(buttonVariants({}))}
+          >
             Open {displayHost(app.url)}
             <HugeiconsIcon
               icon={ArrowUpRight01Icon}
@@ -245,6 +261,13 @@ export default function AppPage({
               id={app.id}
               name={app.name}
               following={follow.following}
+            />
+          )}
+          {isPublic && (
+            <ShareButton
+              path={path}
+              text={`${app.name}: ${app.tagline}`}
+              iconOnly
             />
           )}
         </div>
@@ -268,6 +291,8 @@ export default function AppPage({
               <img
                 src={mediaUrl(shot.key)}
                 alt={`Screenshot ${i + 1} of ${app.name}`}
+                loading={i > 1 ? "lazy" : undefined}
+                decoding="async"
                 className="h-64 w-auto max-w-[85vw] border object-contain sm:h-96"
               />
             </li>
@@ -278,7 +303,7 @@ export default function AppPage({
           <img
             src={mediaUrl(app.previewKey)}
             alt=""
-            className="w-full border"
+            className="aspect-[1200/630] w-full border bg-muted object-cover object-top"
           />
         )
       )}
@@ -303,7 +328,11 @@ export default function AppPage({
               </ol>
             </Section>
           )}
-          <Section title="Comments" id="comments">
+          <Section
+            title="Comments"
+            id="comments"
+            aside={countComments(comments) || undefined}
+          >
             <Comments
               comments={comments}
               path={path}
@@ -335,7 +364,7 @@ export default function AppPage({
 }
 
 function Facts({
-  loaderData: { app, follow },
+  loaderData: { app, follow, tools },
   company,
 }: {
   loaderData: Route.ComponentProps["loaderData"]
@@ -362,9 +391,41 @@ function Facts({
       </Link>,
     ])
   }
-  if (app.builtWith.length > 0)
-    rows.push(["Built with", app.builtWith.join(", ")])
-  if (app.tags.length > 0) rows.push(["Tags", app.tags.join(", ")])
+  if (tools.length > 0) {
+    rows.push([
+      "Built with",
+      <ul className="flex flex-col gap-2">
+        {tools.map(({ name, icon }) => (
+          <li key={name}>
+            <Link
+              to={`/directory?q=${encodeURIComponent(name)}`}
+              className="flex items-center gap-2 hover:underline"
+            >
+              <ToolIcon name={name} icon={icon} />
+              {name}
+            </Link>
+          </li>
+        ))}
+      </ul>,
+    ])
+  }
+  if (app.tags.length > 0) {
+    rows.push([
+      "Tags",
+      <ul className="flex flex-wrap gap-x-3 gap-y-1">
+        {app.tags.map((tag) => (
+          <li key={tag}>
+            <Link
+              to={`/directory?q=${encodeURIComponent(tag)}`}
+              className="hover:underline"
+            >
+              {tag}
+            </Link>
+          </li>
+        ))}
+      </ul>,
+    ])
+  }
   if (app.launchAt) rows.push(["Launch day", formatDate(app.launchAt)])
   if (follow.followers > 0)
     rows.push(["Followed by", plural(follow.followers, "person", "people")])

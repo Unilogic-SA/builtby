@@ -50,6 +50,17 @@ export default defineConfig(({ mode }) => {
           simple: { limit: 12, period: 60 },
         }),
 
+        // Slow down password guessing: per email address, and per connection.
+        // The second is roomier, because phones on one network can share one.
+        SIGNIN_LIMITER: bindings.rateLimit({
+          namespace: "1002",
+          simple: { limit: 12, period: 60 },
+        }),
+        SIGNIN_IP_LIMITER: bindings.rateLimit({
+          namespace: "1003",
+          simple: { limit: 60, period: 60 },
+        }),
+
         // Where people reach the site. Until this is a real domain, search
         // engines are told to stay away (see workers/app.ts).
         APP_URL: setting("APP_URL", "https://builtby.unilogic.workers.dev"),

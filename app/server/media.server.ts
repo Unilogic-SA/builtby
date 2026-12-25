@@ -54,6 +54,20 @@ export async function saveUpload(
   return store(new Uint8Array(await value.arrayBuffer()), kind)
 }
 
+/** Keeps a share card. `version` says what's on it (see ~/lib/cards.ts). */
+export async function saveCard(
+  value: FormDataEntryValue | null,
+  version: string
+): Promise<string | null> {
+  if (!(value instanceof File) || value.size > 600_000) return null
+  const bytes = new Uint8Array(await value.arrayBuffer())
+  const image = imageType(bytes)
+  if (image?.ext !== "jpg") return null
+  const key = `card/${version}${newId(10)}.jpg`
+  await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: image.type } })
+  return key
+}
+
 /** Copies an image from the web, so visitors never load it from elsewhere. */
 export async function saveRemoteImage(
   url: string,

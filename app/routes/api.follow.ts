@@ -4,17 +4,24 @@ import { apps, users } from "~/db/client.server"
 import { setAppFollow, setUserFollow } from "~/server/follows.server"
 import { answer } from "~/server/respond.server"
 import { db, requireUser } from "~/server/session.server"
+import { askToSignIn } from "~/server/signin.server"
 
 import type { Route } from "./+types/api.follow"
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const viewer = requireUser(context, request)
   const form = await request.formData()
   const id = String(form.get("id") ?? "")
   const on = form.get("on") === "1"
+  const isApp = form.get("type") === "app"
+  await askToSignIn(
+    context,
+    request,
+    on ? { do: isApp ? "follow-app" : "follow-user", id } : null
+  )
+  const viewer = requireUser(context, request)
   const now = Date.now()
 
-  if (form.get("type") === "app") {
+  if (isApp) {
     const [app] = await db
       .select({ id: apps.id })
       .from(apps)

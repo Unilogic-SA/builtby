@@ -6,6 +6,7 @@ import { ImageField } from "~/components/image-field"
 import { Page, PageHeader } from "~/components/page"
 import { useResultToast } from "~/components/saved-alert"
 import { SubmitButton } from "~/components/submit-button"
+import { ToolsField } from "~/components/tools-field"
 import { Button } from "~/components/ui/button"
 import { FieldGroup, FieldLegend, FieldSet } from "~/components/ui/field"
 import { pageMeta } from "~/lib/meta"
@@ -183,7 +184,7 @@ export default function EditApp({
             required
             error={errors.pitch}
           />
-          <div className="grid gap-10 sm:grid-cols-2 sm:gap-6">
+          <div className="grid gap-8 sm:grid-cols-2 sm:gap-6">
             <SelectField
               label="Category"
               name="category"
@@ -199,7 +200,7 @@ export default function EditApp({
               error={errors.stage}
             />
           </div>
-          <div className="grid gap-10 sm:grid-cols-2 sm:gap-6">
+          <div className="grid gap-8 sm:grid-cols-2 sm:gap-6">
             <TextField
               label="Price in rands"
               name="price"
@@ -225,12 +226,11 @@ export default function EditApp({
             defaultValue={app.tags.join(", ")}
             error={errors.tags}
           />
-          <TextField
+          <ToolsField
             label="Built with"
             name="builtWith"
-            hint="Up to 10 tools, with commas between them."
-            placeholder="React, Cloudflare Workers"
-            defaultValue={app.builtWith.join(", ")}
+            hint="Languages, frameworks, AI tools. Whatever you used."
+            defaultValue={app.builtWith}
             error={errors.builtWith}
           />
           {memberships.length > 0 ? (

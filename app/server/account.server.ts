@@ -137,7 +137,11 @@ export async function exportAccount(db: Db, userId: string, now: number) {
 /** Deletes the account and returns the image keys left to remove from R2. */
 export async function deleteAccount(db: Db, userId: string, now: number) {
   const [profile] = await db
-    .select({ avatar: users.avatarKey, banner: users.bannerKey })
+    .select({
+      avatar: users.avatarKey,
+      banner: users.bannerKey,
+      card: users.cardKey,
+    })
     .from(users)
     .where(eq(users.id, userId))
   const keys = await appImageKeys(db, "owner", userId)
@@ -208,6 +212,7 @@ export async function deleteAccount(db: Db, userId: string, now: number) {
     ...keys,
     profile?.avatar,
     profile?.banner,
+    profile?.card,
     ...orphans.map((o) => o.logo),
   ]
 }

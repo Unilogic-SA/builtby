@@ -48,8 +48,10 @@ export default function About() {
             mock-ups don't count.
           </p>
           <p>
-            You prove it's yours by putting a tag on the site or a record in its
-            DNS. Then you pick the day it launches.
+            You prove it's yours with one line in its HTML, a small file or a
+            DNS record. We write the instructions for your AI tool, and the page
+            notices by itself once it's done. Then you launch, today or on a day
+            you pick.
           </p>
         </div>
       </Section>

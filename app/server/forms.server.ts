@@ -14,6 +14,7 @@ import {
   RESERVED_HANDLES,
   STAGES,
 } from "~/lib/options"
+import { findTool } from "~/lib/tools"
 
 export type FieldErrors = Record<string, string>
 export type Parsed<T> =
@@ -216,7 +217,10 @@ export const appSchema = z
     category: z.enum(keysOf(CATEGORIES), "Choose a category."),
     stage: z.enum(keysOf(STAGES), "Choose a stage."),
     tags: commaList(5, "tags"),
-    builtWith: commaList(10, "tools"),
+    builtWith: commaList(10, "tools").transform((tools) => [
+      // "nextjs" and "Next.js" are the same tool, so searching finds both.
+      ...new Set(tools.map((tool) => findTool(tool)?.name ?? tool)),
+    ]),
     price: z
       .string()
       .default("")

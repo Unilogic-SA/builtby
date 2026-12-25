@@ -68,6 +68,7 @@ export const cardFields = (now: number, viewerId: string | null) => ({
   companySlug: companies.slug,
   votes: countedVotes(now),
   voted: hasVoted(viewerId).mapWith(Boolean),
+  comments: sql<number>`(SELECT count(*) FROM comments WHERE comments.app_id = ${apps.id} AND comments.deleted_at IS NULL)`,
 })
 
 /** One app's count, and whether the viewer is part of it. */
@@ -215,6 +216,7 @@ export async function listDirectory(
         like(apps.name, term),
         like(apps.tagline, term),
         like(apps.tags, term),
+        like(apps.builtWith, term),
         like(users.name, term),
         like(companies.name, term)
       )

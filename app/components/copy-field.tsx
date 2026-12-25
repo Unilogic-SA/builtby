@@ -9,6 +9,21 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "~/components/ui/input-group"
+import { toast } from "~/components/ui/toast"
+
+export function useCopy(value: string) {
+  const [copied, setCopied] = useState(false)
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      toast.add({ title: "Copying is blocked here. Select the text instead." })
+    }
+  }
+  return { copied, copy }
+}
 
 /** A value to paste somewhere else, with a button that copies it. */
 export function CopyField({
@@ -21,12 +36,7 @@ export function CopyField({
   hint?: React.ReactNode
 }) {
   const id = useId()
-  const [copied, setCopied] = useState(false)
-  async function copy() {
-    await navigator.clipboard.writeText(value)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
+  const { copied, copy } = useCopy(value)
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>

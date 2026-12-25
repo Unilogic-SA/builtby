@@ -1,9 +1,11 @@
+import { Comment01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Link, useRouteLoaderData } from "react-router"
 
 import { Face, Logo, mediaUrl } from "~/components/face"
 import { LiveMark } from "~/components/live-mark"
 import { VoteButton } from "~/components/vote-button"
-import { formatPrice, timeAgo } from "~/lib/format"
+import { formatPrice, plural, timeAgo } from "~/lib/format"
 import { CATEGORIES } from "~/lib/options"
 import { cn } from "~/lib/utils"
 import type { loader as rootLoader } from "~/root"
@@ -63,6 +65,20 @@ function Facts({
           {app.companyName}
         </Link>
       )}
+      {app.comments > 0 && (
+        <Link
+          to={`/apps/${app.slug}#comments`}
+          aria-label={plural(app.comments, "comment")}
+          className="inline-flex items-center gap-1 hover:text-foreground"
+        >
+          <HugeiconsIcon
+            icon={Comment01Icon}
+            strokeWidth={2}
+            className="size-3.5"
+          />
+          {app.comments}
+        </Link>
+      )}
     </p>
   )
 }
@@ -95,7 +111,11 @@ export function AppRow({
           {rank !== undefined && (
             <span className="text-muted-foreground">{rank}</span>
           )}
-          <Link to={`/apps/${app.slug}`} className="hover:underline">
+          <Link
+            to={`/apps/${app.slug}`}
+            prefetch="intent"
+            className="hover:underline"
+          >
             {app.name}
           </Link>
           <LiveMark app={app} now={now} />
@@ -217,6 +237,7 @@ function AppTile({
             src={mediaUrl(app.previewKey)}
             alt=""
             loading="lazy"
+            decoding="async"
             className="size-full object-cover object-top"
           />
         ) : (
@@ -228,7 +249,11 @@ function AppTile({
       <div className="flex flex-1 items-start gap-4 p-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h3 className="flex flex-wrap items-center gap-x-2.5 font-heading text-lg leading-snug font-semibold">
-            <Link to={`/apps/${app.slug}`} className="hover:underline">
+            <Link
+              to={`/apps/${app.slug}`}
+              prefetch="intent"
+              className="hover:underline"
+            >
               {app.name}
             </Link>
             <LiveMark app={app} now={now} />

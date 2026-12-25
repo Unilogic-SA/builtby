@@ -1,9 +1,10 @@
 /** Builders' accounts and personal pages. */
-import { and, eq, ne } from "drizzle-orm"
+import { and, eq, inArray, ne } from "drizzle-orm"
 
 import { users } from "~/db/client.server"
 import type { Db, User } from "~/db/client.server"
 
+import { handleSchema } from "./forms.server"
 import type { Claims } from "./token.server"
 
 export async function isHandleFree(db: Db, handle: string, exceptUserId = "") {
@@ -13,6 +14,48 @@ export async function isHandleFree(db: Db, handle: string, exceptUserId = "") {
     .where(and(eq(users.handle, handle), ne(users.id, exceptUserId)))
     .limit(1)
   return !taken
+}
+
+export interface HandleState {
+  /** The handle this answer is about, so a late answer can be ignored. */
+  handle: string
+  free: boolean
+  message: string
+  /** Something close by that is free. */
+  suggestion?: string
+}
+
+/** Whether an address can be claimed, in words. */
+export async function handleState(
+  db: Db,
+  typed: string,
+  exceptUserId = ""
+): Promise<HandleState> {
+  const parsed = handleSchema.safeParse(typed)
+  if (!parsed.success) {
+    const message = parsed.error.issues[0]?.message ?? "Try another one."
+    return { handle: typed, free: false, message }
+  }
+  const handle = parsed.data
+  if (await isHandleFree(db, handle, exceptUserId)) {
+    return { handle: typed, free: true, message: "It's free." }
+  }
+  const nearby = ["dev", "builds", "za"]
+    .map((ending) => `${handle}-${ending}`)
+    .filter((name) => name.length <= 30)
+  const taken = await db
+    .select({ handle: users.handle })
+    .from(users)
+    .where(inArray(users.handle, nearby))
+  const suggestion = nearby.find(
+    (name) => !taken.some((row) => row.handle.toLowerCase() === name)
+  )
+  return {
+    handle: typed,
+    free: false,
+    message: "Someone has that one.",
+    ...(suggestion ? { suggestion } : {}),
+  }
 }
 
 /** Turns "Thandi Mokoena" or "thandi_dev" into something usable to start with. */
@@ -52,6 +95,8 @@ export async function createUser(
       updatedAt: now,
     })
     .onConflictDoNothing({ target: users.id })
+  const [user] = await db.select().from(users).where(eq(users.id, claims.sub))
+  return user!
 }
 
 export async function updateUser(

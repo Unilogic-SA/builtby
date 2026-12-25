@@ -29,6 +29,8 @@ export default [
 
   // Accounts
   route("signin", "routes/signin.tsx"),
+  route("signin/code", "routes/signin.code.tsx"),
+  route("signin/password", "routes/signin.password.tsx"),
   route("auth/start", "routes/auth.start.ts"),
   route("auth/callback", "routes/auth.callback.ts"),
   route("auth/signout", "routes/auth.signout.ts"),
@@ -39,6 +41,8 @@ export default [
   route("unsubscribe", "routes/unsubscribe.tsx"),
 
   // Small actions
+  route("api/handle", "routes/api.handle.ts"),
+  route("api/card", "routes/api.card.ts"),
   route("api/vote", "routes/api.vote.ts"),
   route("api/follow", "routes/api.follow.ts"),
   route("report", "routes/report.tsx"),

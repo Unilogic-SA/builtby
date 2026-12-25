@@ -1,5 +1,8 @@
 /** Fixed lists used by forms, filters and validation. */
 
+/** The site's own address, as people read it. */
+export const SITE_HOST = "builtby.co.za"
+
 export const PROVINCES = {
   "eastern-cape": "Eastern Cape",
   "free-state": "Free State",
@@ -126,7 +129,7 @@ export const RESERVED_HANDLES = new Set(
   og people policy posts press pricing privacy profile projects report reports
   robots root rss rules search security settings sign-in sign-out signin
   signout signup sitemap staff static status submit support system tag tags
-  team terms today trending undefined unsubscribe update updates user users
+  team terms today tools trending undefined unsubscribe update updates user users
   verify week weekly welcome well-known winners www year`
     .split(/\s+/)
     .filter(Boolean)

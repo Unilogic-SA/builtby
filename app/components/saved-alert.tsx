@@ -12,5 +12,8 @@ export function useResultToast(
       title: result.message,
       type: result.ok === false ? "error" : "success",
     })
+    // The problem may be far up a long form, so take them to it.
+    if (result.ok === false)
+      document.querySelector<HTMLElement>("[aria-invalid=true]")?.focus()
   }, [result])
 }

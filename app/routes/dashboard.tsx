@@ -103,8 +103,9 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
                     <LiveMark app={app} now={loaderData.now} />
                   )}
                 </p>
+                <p className="text-sm text-pretty">{app.status}</p>
                 <p className="truncate text-sm text-muted-foreground">
-                  {displayHost(app.url)}. {app.status}
+                  {displayHost(app.url)}
                 </p>
               </div>
               <LinkButton

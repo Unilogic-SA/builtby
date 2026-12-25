@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { apps, users } from "../app/db/client.server"
+import type { Proof } from "../app/db/client.server"
 import { DAY, sastDay, startOfSastDay } from "../app/lib/dates"
 import { parsePublicUrl, safeNext, urlKey } from "../app/lib/url"
 import {
@@ -62,7 +63,7 @@ describe("proof", () => {
   const prove = async (id: string, status: number | null, now = NOW) =>
     markVerified(t.db, {
       app: await read(id),
-      method: "meta",
+      method: "link",
       check: { status, ms: 80 },
       now,
       appUrl,
@@ -98,14 +99,14 @@ describe("proof", () => {
 describe("moving to another address", () => {
   const move = async (id: string, url: string) =>
     changeUrl(t.db, await read(id), new URL(url), NOW)
-  const at = (path: string, method: "meta" | "dns") => ({
+  const at = (path: string, method: Proof) => ({
     url: `https://sites.example.com${path}`,
     urlKey: `sites.example.com${path}`,
-    verifyMethod: method,
+    verifiedBy: method,
   })
 
   it("needs a new proof on another domain, and never relaunches", async () => {
-    const { app } = await seedApp(t.db, { verifyMethod: "dns" })
+    const { app } = await seedApp(t.db, { verifiedBy: "dns" })
     expect(await move(app.id, "https://new.example.com/")).toEqual({
       ok: true,
       needsProof: true,
@@ -117,12 +118,19 @@ describe("moving to another address", () => {
     expect((await read(app.id)).verifyToken).not.toBe(app.verifyToken)
   })
 
-  it("needs a new proof for the page next door when a tag proved it", async () => {
-    const { app } = await seedApp(t.db, at("/mine", "meta"))
+  it("needs a new proof for the page next door when a line in the page proved it", async () => {
+    const { app } = await seedApp(t.db, at("/mine", "link"))
     expect(await move(app.id, "https://sites.example.com/yours")).toEqual({
       ok: true,
       needsProof: true,
     })
+  })
+
+  it("stays proven when a file at the root covers the site", async () => {
+    const { app } = await seedApp(t.db, at("/first", "file"))
+    expect(
+      await move(app.id, "https://sites.example.com/second")
+    ).toMatchObject({ ok: true, needsProof: false })
   })
 
   it("stays proven when DNS covers the whole domain", async () => {

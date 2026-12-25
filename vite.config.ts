@@ -8,6 +8,7 @@ const UI_PARTS = [
   "avatar",
   "button",
   "checkbox",
+  "combobox",
   "dialog",
   "input",
   "menu",
