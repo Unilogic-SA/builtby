@@ -23,6 +23,7 @@ export function Face({
       src={mediaUrl(imageKey)}
       alt=""
       loading="lazy"
+      decoding="async"
       className={cn(shared, "object-cover")}
     />
   ) : (
@@ -54,6 +55,7 @@ export function Logo({
       src={mediaUrl(imageKey)}
       alt=""
       loading="lazy"
+      decoding="async"
       className={cn(shared, "bg-white object-contain")}
     />
   ) : (

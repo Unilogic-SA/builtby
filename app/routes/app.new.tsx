@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers"
 import { data, Form, redirect } from "react-router"
 
 import { TextField } from "~/components/fields"
@@ -7,10 +8,11 @@ import { FieldGroup } from "~/components/ui/field"
 import { pageMeta } from "~/lib/meta"
 import { outcomeFor } from "~/lib/live"
 import { parsePublicUrl } from "~/lib/url"
-import { canAddUrl, createDraft } from "~/server/apps.server"
+import { canAddUrl, createDraft, markVerified } from "~/server/apps.server"
 import { mayFetch, TOO_FAST } from "~/server/limits.server"
 import { saveRemoteImage } from "~/server/media.server"
 import { readPage } from "~/server/metadata.server"
+import { checkOwnership } from "~/server/ownership.server"
 import { db, requireUser } from "~/server/session.server"
 
 import type { Route } from "./+types/app.new"
@@ -33,6 +35,7 @@ export async function action({ context, request }: Route.ActionArgs) {
     return redirect(`/apps/${allowed.existingSlug}/manage`)
   if (!(await mayFetch(user.id))) return refuse(TOO_FAST)
 
+  const now = Date.now()
   const page = await readPage(parsed.url.toString())
   if (outcomeFor(page.status) === "down") {
     return refuse(
@@ -45,16 +48,28 @@ export async function action({ context, request }: Route.ActionArgs) {
     page.icon ? saveRemoteImage(page.icon, "logo") : null,
     page.image ? saveRemoteImage(page.image, "preview") : null,
   ])
-  const { slug } = await createDraft(db, {
+  const app = await createDraft(db, {
     ownerId: user.id,
     url: parsed.url,
     name: page.name,
     description: page.description,
     logoKey,
     previewKey,
-    now: Date.now(),
+    now,
   })
-  return redirect(`/apps/${slug}/edit?new`)
+  // Their template may already have the line or the file in it.
+  const proof = await checkOwnership(app, user.handle, env.APP_URL, page)
+  if (proof.method) {
+    const { status, ms } = page
+    await markVerified(db, {
+      app,
+      method: proof.method,
+      check: { status, ms },
+      now,
+      appUrl: env.APP_URL,
+    })
+  }
+  return redirect(`/apps/${app.slug}/edit?new`)
 }
 
 export const meta: Route.MetaFunction = ({ matches }) =>
@@ -88,13 +103,15 @@ export default function NewApp({ actionData }: Route.ComponentProps) {
             required
             error={actionData?.error}
           />
-          <SubmitButton size="lg">Fetch details</SubmitButton>
+          <SubmitButton size="lg" busyText="Reading your site">
+            Fetch details
+          </SubmitButton>
         </FieldGroup>
       </Form>
       <ol className="flex flex-col gap-2 border-t pt-6 text-sm text-muted-foreground">
         <li>Next, add your pitch and pick a category.</li>
-        <li>Then prove it's yours with a meta tag or a DNS record.</li>
-        <li>Then choose the day it launches.</li>
+        <li>Then prove it's yours, with one line your AI tool can add.</li>
+        <li>Then launch it, today or on a day you pick.</li>
       </ol>
     </Page>
   )

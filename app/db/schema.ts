@@ -39,6 +39,7 @@ export const users = sqliteTable("users", {
   bannerKey: text("banner_key"),
   layout: text("layout").$type<Layout>().notNull().default("list"),
   avatarKey: text("avatar_key"),
+  cardKey: text("card_key"),
   notifyReplies: flag("notify_replies").notNull().default(true),
   notifyLaunches: flag("notify_launches").notNull().default(true),
   notifyWeekly: flag("notify_weekly").notNull().default(false),
@@ -80,6 +81,9 @@ export const companyMembers = sqliteTable(
   (t) => [primaryKey({ columns: [t.companyId, t.userId] })]
 )
 
+/** How someone showed an app is theirs. See ownership.server.ts. */
+export type Proof = "link" | "file" | "dns"
+
 export const apps = sqliteTable("apps", {
   id: text("id").primaryKey(),
   slug: text("slug").notNull(),
@@ -100,9 +104,12 @@ export const apps = sqliteTable("apps", {
   pricePeriod: text("price_period").$type<PricePeriod>(),
   logoKey: text("logo_key"),
   previewKey: text("preview_key"),
+  cardKey: text("card_key"),
   verifyToken: text("verify_token").notNull(),
   verifiedAt: integer("verified_at"),
-  verifyMethod: text("verify_method").$type<"meta" | "dns">(),
+  /** Not used any more: see migration 0006. */
+  verifyMethod: text("verify_method"),
+  verifiedBy: text("verified_by").$type<Proof>(),
   launchAt: integer("launch_at"),
   launchNotifiedAt: integer("launch_notified_at"),
   lastCheckedAt: integer("last_checked_at"),

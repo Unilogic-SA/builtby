@@ -1,5 +1,7 @@
 /** Form fields: a label, a control, a hint and an error, wired up for you. */
-import { useId } from "react"
+import { ViewIcon, ViewOffSlashIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { useId, useState } from "react"
 
 import { Checkbox } from "~/components/ui/checkbox"
 import {
@@ -10,6 +12,12 @@ import {
   FieldLabel,
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "~/components/ui/input-group"
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select"
 import { Textarea } from "~/components/ui/textarea"
 
@@ -18,6 +26,27 @@ interface Shared {
   name: string
   hint?: React.ReactNode
   error?: string
+}
+
+/**
+ * How many characters are left, said only once it starts to matter. The count
+ * lives next to the label, so nothing moves when it appears.
+ */
+function useCount(
+  maxLength: number | undefined,
+  first: unknown
+): [React.ReactNode, (event: React.FormEvent<HTMLElement>) => void] {
+  const [length, setLength] = useState(String(first ?? "").length)
+  const left = (maxLength ?? 0) - length
+  const shown = maxLength !== undefined && left <= maxLength * 0.25
+  return [
+    shown && (
+      <span className="ml-auto font-normal tracking-normal text-muted-foreground normal-case">
+        {left} left
+      </span>
+    ),
+    (event) => setLength((event.target as HTMLInputElement).value.length),
+  ]
 }
 
 function useField({ hint, error }: Pick<Shared, "hint" | "error">) {
@@ -49,10 +78,14 @@ export function TextField({
   ...props
 }: Shared & React.ComponentProps<typeof Input>) {
   const { id, control, below } = useField({ hint, error })
+  const [count, onInput] = useCount(props.maxLength, props.defaultValue)
   return (
     <Field data-invalid={error ? true : undefined} className={className}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input {...control} {...props} />
+      <FieldLabel htmlFor={id}>
+        {label}
+        {count}
+      </FieldLabel>
+      <Input {...control} onInput={onInput} {...props} />
       {below}
     </Field>
   )
@@ -65,10 +98,63 @@ export function TextareaField({
   ...props
 }: Shared & React.ComponentProps<typeof Textarea>) {
   const { id, control, below } = useField({ hint, error })
+  const [count, onInput] = useCount(props.maxLength, props.defaultValue)
   return (
     <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Textarea {...control} {...props} />
+      <FieldLabel htmlFor={id}>
+        {label}
+        {count}
+      </FieldLabel>
+      <Textarea {...control} onInput={onInput} {...props} />
+      {below}
+    </Field>
+  )
+}
+
+/** A password, with a button to see what you've typed. */
+export function PasswordField({
+  label,
+  hint,
+  error,
+  aside,
+  ...props
+}: Shared & {
+  /** Sits next to the label, such as a "Forgot it?" link. */
+  aside?: React.ReactNode
+} & React.ComponentProps<typeof InputGroupInput>) {
+  const { id, control, below } = useField({ hint, error })
+  const [shown, setShown] = useState(false)
+  return (
+    <Field data-invalid={error ? true : undefined}>
+      <div className="flex items-baseline justify-between gap-4">
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        {aside}
+      </div>
+      <InputGroup>
+        <InputGroupInput
+          {...control}
+          type={shown ? "text" : "password"}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={72}
+          {...props}
+        />
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            size="icon-sm"
+            aria-label={shown ? "Hide password" : "Show password"}
+            aria-pressed={shown}
+            onClick={() => setShown(!shown)}
+          >
+            <HugeiconsIcon
+              icon={shown ? ViewOffSlashIcon : ViewIcon}
+              strokeWidth={2}
+              className="size-4"
+            />
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
       {below}
     </Field>
   )

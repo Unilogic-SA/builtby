@@ -10,6 +10,7 @@ import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { FieldGroup } from "~/components/ui/field"
 import { timeAgo } from "~/lib/format"
+import { splitLinks } from "~/lib/url"
 import type { CommentView } from "~/server/comments.server"
 
 interface Shared {
@@ -28,18 +29,23 @@ export function Comments({
       {viewer?.id ? (
         // A new key after each comment clears the box.
         <CommentForm
-          key={count(comments)}
+          key={countComments(comments)}
           error={error}
           label="Add a comment"
         />
       ) : (
         <LinkButton
-          to={`/signin?next=${encodeURIComponent(shared.path)}`}
+          to={`/signin?next=${encodeURIComponent(`${shared.path}#comments`)}`}
           variant="outline"
           className="self-start"
         >
           Sign in to comment
         </LinkButton>
+      )}
+      {comments.length === 0 && (
+        <p className="text-muted-foreground">
+          No comments yet. Yours could be the first.
+        </p>
       )}
       {comments.length > 0 && (
         <ul className="flex flex-col gap-8">
@@ -63,7 +69,7 @@ export function Comments({
   )
 }
 
-const count = (comments: CommentView[]) =>
+export const countComments = (comments: CommentView[]) =>
   comments.reduce((sum, comment) => sum + 1 + comment.replies.length, 0)
 
 function CommentForm({
@@ -78,7 +84,16 @@ function CommentForm({
   onCancel?: () => void
 }) {
   return (
-    <Form method="post" preventScrollReset>
+    <Form
+      method="post"
+      preventScrollReset
+      onKeyDown={(event) => {
+        // Cmd or Ctrl with Enter sends, as it does everywhere else.
+        if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return
+        const send = event.currentTarget.querySelector("button[type=submit]")
+        event.currentTarget.requestSubmit(send as HTMLButtonElement)
+      }}
+    >
       {replyTo && <input type="hidden" name="replyTo" value={replyTo} />}
       <FieldGroup className="gap-4">
         <TextareaField
@@ -147,7 +162,9 @@ function CommentItem({
             {timeAgo(comment.createdAt, now)}
           </span>
         </p>
-        <p className="max-w-prose whitespace-pre-line">{comment.body}</p>
+        <p className="max-w-prose break-words whitespace-pre-line">
+          <Linked text={comment.body} />
+        </p>
         <div className="flex items-center gap-4 text-sm">
           {viewer?.id && (
             <button
@@ -159,17 +176,7 @@ function CommentItem({
             </button>
           )}
           {viewer?.id && (viewer.id === author.id || viewer.isAdmin) && (
-            <Form method="post" preventScrollReset className="contents">
-              <input type="hidden" name="commentId" value={comment.id} />
-              <button
-                type="submit"
-                name="intent"
-                value="remove-comment"
-                className={quiet}
-              >
-                Remove
-              </button>
-            </Form>
+            <RemoveComment id={comment.id} className={quiet} />
           )}
           {viewer?.id !== author.id && (
             <Link
@@ -190,5 +197,55 @@ function CommentItem({
         )}
       </div>
     </article>
+  )
+}
+
+/** Asks once more before removing, because it can't be undone. */
+function RemoveComment({ id, className }: { id: string; className: string }) {
+  const [sure, setSure] = useState(false)
+  if (!sure) {
+    return (
+      <button type="button" className={className} onClick={() => setSure(true)}>
+        Remove
+      </button>
+    )
+  }
+  return (
+    <Form method="post" preventScrollReset className="contents">
+      <input type="hidden" name="commentId" value={id} />
+      <button
+        type="submit"
+        name="intent"
+        value="remove-comment"
+        className="font-medium text-destructive"
+      >
+        Remove for good
+      </button>
+      <button
+        type="button"
+        className={className}
+        onClick={() => setSure(false)}
+      >
+        Keep
+      </button>
+    </Form>
+  )
+}
+
+/** Text with its web addresses made clickable. */
+function Linked({ text }: { text: string }) {
+  return splitLinks(text).map(({ value, href }, i) =>
+    href ? (
+      <a
+        key={i}
+        href={href}
+        rel="ugc nofollow noopener"
+        className="break-all underline underline-offset-4"
+      >
+        {value}
+      </a>
+    ) : (
+      value
+    )
   )
 }

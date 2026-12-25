@@ -1,13 +1,15 @@
+import { ImageUpload01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { useId, useState } from "react"
 
 import { mediaUrl } from "~/components/face"
+import { buttonVariants } from "~/components/ui/button"
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
 } from "~/components/ui/field"
-import { Input } from "~/components/ui/input"
 import { cn } from "~/lib/utils"
 
 const ACCEPT = "image/png,image/jpeg,image/webp,image/avif"
@@ -90,15 +92,38 @@ export function ImageField({
           ))}
         </div>
       )}
-      <Input
-        id={id}
-        name={name}
-        type="file"
-        accept={ACCEPT}
-        multiple={multiple}
-        onChange={onChange}
-        aria-invalid={error ? true : undefined}
-      />
+      {/* The browser's own file box can't be styled, so it's hidden behind a
+          button. It still takes focus, which the button then shows. */}
+      <div className="relative">
+        <input
+          id={id}
+          name={name}
+          type="file"
+          accept={ACCEPT}
+          multiple={multiple}
+          onChange={onChange}
+          aria-invalid={error ? true : undefined}
+          className="peer sr-only"
+        />
+        <label
+          htmlFor={id}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "cursor-pointer peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
+          )}
+        >
+          <HugeiconsIcon
+            icon={ImageUpload01Icon}
+            strokeWidth={2}
+            data-icon="inline-start"
+          />
+          {shown.length > 0
+            ? "Choose another"
+            : multiple
+              ? "Choose pictures"
+              : "Choose a picture"}
+        </label>
+      </div>
       {hint && <FieldDescription>{hint}</FieldDescription>}
       {error && <FieldError>{error}</FieldError>}
     </Field>

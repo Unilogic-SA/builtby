@@ -13,6 +13,7 @@ export function LinkButton({
 }: React.ComponentProps<typeof Link> & VariantProps<typeof buttonVariants>) {
   return (
     <Link
+      prefetch="intent"
       className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     />

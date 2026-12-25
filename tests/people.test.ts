@@ -29,6 +29,7 @@ import {
 } from "../app/server/email/unsubscribe.server"
 import { setAppFollow, setUserFollow } from "../app/server/follows.server"
 import { announceLaunches } from "../app/server/jobs.server"
+import { handleState } from "../app/server/people.server"
 import { postUpdate } from "../app/server/updates.server"
 import { aUser, NOW, seedApp, testDb } from "./db"
 
@@ -61,6 +62,22 @@ async function sendAll(dailyLimit = 95, now = NOW) {
   })
   return { ...result, outbox }
 }
+
+describe("claiming a handle", () => {
+  it("says whether it's free, and offers one that is", async () => {
+    const taken = { ...aUser(), handle: "thabo" }
+    await t.db.insert(users).values(taken)
+    expect(await handleState(t.db, "thabo-codes")).toMatchObject({ free: true })
+    expect(await handleState(t.db, "Thabo")).toMatchObject({
+      free: false,
+      suggestion: "thabo-dev",
+    })
+    expect(await handleState(t.db, "thabo", taken.id)).toMatchObject({
+      free: true,
+    })
+    expect(await handleState(t.db, "admin")).toMatchObject({ free: false })
+  })
+})
 
 describe("comments", () => {
   it("keep replies one level deep and label the maker", async () => {

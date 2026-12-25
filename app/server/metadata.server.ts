@@ -1,5 +1,5 @@
 /**
- * Reads a page's title, description, preview image and verification tag.
+ * Reads a page's title, description, preview image and "this is me" links.
  * Uses the Workers runtime's streaming HTML parser, which does the work
  * outside JavaScript and so barely touches the CPU limit.
  */
@@ -13,16 +13,17 @@ export interface PageInfo {
   description: string
   image: string | null
   icon: string | null
-  /** Contents of every <meta name="builtby-verification"> on the page. */
-  verification: string[]
+  /**
+   * Where the page's rel="me" links go. That's the web's usual way of saying
+   * "this site and that profile are the same person".
+   */
+  me: string[]
 }
-
-export const VERIFY_META = "builtby-verification"
 
 export async function readPage(address: string): Promise<PageInfo> {
   const { status, ms, finalUrl, response } = await visit(address)
   const meta = new Map<string, string>()
-  const verification: string[] = []
+  const me: string[] = []
   let title = ""
   let inTitle = true
   let icon: string | null = null
@@ -47,13 +48,19 @@ export async function readPage(address: string): Promise<PageInfo> {
           ).toLowerCase()
           const content = el.getAttribute("content")?.trim()
           if (!name || !content) return
-          if (name === VERIFY_META) verification.push(content)
-          else if (!meta.has(name)) meta.set(name, content)
+          if (!meta.has(name)) meta.set(name, content)
         },
+      })
+      .on('a[rel~="me" i][href]', {
+        element: (el) => void me.push(el.getAttribute("href") ?? ""),
       })
       .on("link[rel][href]", {
         element(el) {
           const rel = el.getAttribute("rel")?.toLowerCase() ?? ""
+          if (rel.split(/\s+/).includes("me")) {
+            me.push(el.getAttribute("href") ?? "")
+            return
+          }
           const rank = rel.includes("apple-touch-icon")
             ? 2
             : rel.split(" ").includes("icon")
@@ -90,7 +97,7 @@ export async function readPage(address: string): Promise<PageInfo> {
     ).slice(0, 600),
     image: absolute(meta.get("og:image") ?? meta.get("twitter:image")),
     icon: absolute(icon),
-    verification,
+    me,
   }
 }
 

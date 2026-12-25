@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm"
 import { useState } from "react"
-import { data, Form, redirect } from "react-router"
+import { data, Form, Link, redirect } from "react-router"
 
 import { ChoiceField } from "~/components/choice-field"
 import { CheckboxField, TextareaField, TextField } from "~/components/fields"
+import { HandleField } from "~/components/handle-field"
 import { ImageField } from "~/components/image-field"
 import { LinkButton } from "~/components/link-button"
 import { Page, PageHeader, Section } from "~/components/page"
@@ -33,6 +34,8 @@ import { users } from "~/db/client.server"
 import { pageMeta } from "~/lib/meta"
 import { ACCENTS, BANNERS, LAYOUTS, OPEN_TO } from "~/lib/options"
 import type { Accent, Banner, Layout } from "~/lib/options"
+import { withNotice } from "~/lib/url"
+import { cn } from "~/lib/utils"
 import { deleteAccount } from "~/server/account.server"
 import {
   appearanceSchema,
@@ -49,12 +52,13 @@ import {
   requireUser,
   sessionCookies,
 } from "~/server/session.server"
-import { deleteAuthUser } from "~/server/supabase.server"
+import { deleteAuthUser, signInMethods } from "~/server/supabase.server"
 
 import type { Route } from "./+types/settings"
 
-export function loader({ context, request }: Route.LoaderArgs) {
-  return { user: requireUser(context, request) }
+export async function loader({ context, request }: Route.LoaderArgs) {
+  const user = requireUser(context, request)
+  return { user, hasPasswords: (await signInMethods()).includes("email") }
 }
 
 const refuse = (errors: FieldErrors) =>
@@ -133,7 +137,7 @@ export async function action({ context, request }: Route.ActionArgs) {
       const headers = new Headers()
       for (const cookie of await sessionCookies(null))
         headers.append("Set-Cookie", cookie)
-      return redirect("/?goodbye", { headers })
+      return redirect(withNotice("/", "goodbye"), { headers })
     }
   }
   return refuse({})
@@ -168,7 +172,11 @@ export default function Settings({
       <Profile user={user} errors={errors} />
       <Appearance user={user} errors={errors} />
       <Notifications user={user} />
-      <Account handle={user.handle} error={errors.confirm} />
+      <Account
+        handle={user.handle}
+        hasPasswords={loaderData.hasPasswords}
+        error={errors.confirm}
+      />
     </Page>
   )
 }
@@ -196,15 +204,10 @@ function Profile({ user, errors }: { user: User; errors: FieldErrors }) {
             required
             error={errors.name}
           />
-          <TextField
-            label="Handle"
-            name="handle"
+          <HandleField
             defaultValue={user.handle}
-            hint="Changing this changes your page's address. The old one stops working."
-            autoCapitalize="none"
-            spellCheck={false}
-            maxLength={30}
-            required
+            own={user.handle}
+            hint="If you change this, your old address stops working."
             error={errors.handle}
           />
           <TextareaField
@@ -404,10 +407,26 @@ function Notifications({ user }: { user: User }) {
   )
 }
 
-function Account({ handle, error }: { handle: string; error?: string }) {
+function Account({
+  handle,
+  hasPasswords,
+  error,
+}: {
+  handle: string
+  hasPasswords: boolean
+  error?: string
+}) {
   return (
-    <Section title="Your data" id="account">
+    <Section title="Account and data" id="account">
       <div className="flex flex-col items-start gap-4">
+        {hasPasswords && (
+          <Link
+            to="/signin/password?next=/settings"
+            className="text-sm underline underline-offset-4"
+          >
+            Set or change your password
+          </Link>
+        )}
         <p className="text-sm text-muted-foreground">
           Download everything we hold about you, or delete it. Deleting removes
           your page, apps, votes and follows straight away, and can't be undone.
@@ -416,7 +435,7 @@ function Account({ handle, error }: { handle: string; error?: string }) {
           <a
             href="/settings/export"
             download
-            className={buttonVariants({ variant: "outline" })}
+            className={cn(buttonVariants({ variant: "outline" }))}
           >
             Download my data
           </a>

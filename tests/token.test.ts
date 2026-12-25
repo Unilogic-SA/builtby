@@ -56,6 +56,15 @@ describe("Supabase access tokens", () => {
     })
   })
 
+  it("say whether GitHub or Google vouched for the address", async () => {
+    const via = async (...providers: string[]) =>
+      check(
+        await token({ app_metadata: { provider: providers[0], providers } })
+      )
+    expect(await via("email")).toMatchObject({ claims: { vouched: false } })
+    expect(await via("google")).toMatchObject({ claims: { vouched: true } })
+  })
+
   it("are refused when expired", async () => {
     expect(await check(await token({ exp: NOW / 1000 - 1 }))).toEqual({
       ok: false,
@@ -83,7 +92,7 @@ describe("Supabase access tokens", () => {
       await token({ email: "" }),
       await token({ app_metadata: undefined }),
       await token({
-        app_metadata: { provider: "email", providers: ["email"] },
+        app_metadata: { provider: "phone", providers: ["phone"] },
       }),
       "not.a.token",
       "",

@@ -12,6 +12,11 @@ export interface Claims {
   name?: string
   avatarUrl?: string
   userName?: string
+  /**
+   * GitHub or Google vouched for this person. False for someone who only has
+   * an email address and password.
+   */
+  vouched?: boolean
 }
 
 interface Jwk extends JsonWebKey {
@@ -95,16 +100,15 @@ export async function verifyAccessToken(
   ) {
     return invalid
   }
-  // Only people GitHub or Google vouched for. New Supabase projects also allow
-  // plain email sign-up, which must not become a side door to an account.
+  // Only the ways in that Built By offers. Anonymous, phone and single sign-on
+  // users can be switched on in Supabase and must not become a side door.
   const { provider, providers } = (payload.app_metadata ?? {}) as {
     provider?: unknown
     providers?: unknown
   }
   const used = Array.isArray(providers) ? providers : [provider]
-  if (!used.some((name) => name === "github" || name === "google")) {
-    return invalid
-  }
+  const vouched = used.some((name) => name === "github" || name === "google")
+  if (!vouched && !used.includes("email")) return invalid
   if (exp * 1000 <= options.now) return { ok: false, reason: "expired" }
 
   const meta = (payload.user_metadata ?? {}) as Record<string, unknown>
@@ -119,6 +123,7 @@ export async function verifyAccessToken(
       name: text(meta.full_name) ?? text(meta.name),
       avatarUrl: text(meta.avatar_url) ?? text(meta.picture),
       userName: text(meta.user_name) ?? text(meta.preferred_username),
+      vouched,
     },
   }
 }

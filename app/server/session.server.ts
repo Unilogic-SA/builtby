@@ -54,8 +54,30 @@ const refreshCookie = createCookie("bb_refresh", {
 })
 export const signInCookie = createCookie("bb_signin", {
   ...cookieOptions,
-  maxAge: 600,
+  // As long as the code in the email lasts.
+  maxAge: 3600,
 })
+
+/** What's remembered between starting to sign in and finishing. */
+export interface PendingSignIn {
+  verifier: string
+  next: string
+  /** Set while we wait for a code from an email. */
+  email?: string
+  kind?: "signup" | "recovery"
+}
+export async function readPendingSignIn(request: Request) {
+  return (await signInCookie.parse(
+    request.headers.get("Cookie")
+  )) as PendingSignIn | null
+}
+
+/** What someone tapped before signing in. See signin.server.ts. */
+export const waitingCookie = createCookie("bb_waiting", {
+  ...cookieOptions,
+  maxAge: 3600,
+})
+
 /** Local development only. See routes/auth.dev.tsx. */
 export const devCookie = createCookie("bb_dev", {
   ...cookieOptions,
@@ -111,8 +133,14 @@ async function readClaims(request: Request): Promise<{
   if (!refresh) {
     return nobody(access ? await sessionCookies(null) : [])
   }
-  const tokens = await refreshTokens(refresh)
-  if (!tokens) return nobody(await sessionCookies(null))
+  const refreshed = await refreshTokens(refresh)
+  if (!refreshed.ok) {
+    // Only a clear "no" ends the session. If Supabase is slow or down, they
+    // browse as a visitor for now and are still signed in afterwards.
+    const refused = refreshed.status >= 400 && refreshed.status < 429
+    return nobody(refused ? await sessionCookies(null) : [])
+  }
+  const { tokens } = refreshed
   const result = await checkAccessToken(tokens.accessToken)
   return result.ok
     ? {
@@ -122,6 +150,13 @@ async function readClaims(request: Request): Promise<{
       }
     : nobody(await sessionCookies(null))
 }
+
+/**
+ * Admins sign in with GitHub or Google. A password alone isn't enough for the
+ * account that can take other people's work down.
+ */
+const isAdmin = (claims: Claims) =>
+  claims.vouched === true && adminEmails().includes(claims.email.toLowerCase())
 
 export function adminEmails(): string[] {
   return (env.ADMIN_EMAILS ?? "")
@@ -145,7 +180,7 @@ export const sessionMiddleware: MiddlewareFunction<Response> = async (
     context.set(viewerContext, {
       claims,
       user: user ?? null,
-      isAdmin: adminEmails().includes(claims.email.toLowerCase()),
+      isAdmin: isAdmin(claims),
       accessToken,
     })
   }
@@ -164,6 +199,12 @@ export function getUser(context: Context): User | null {
   return user?.suspendedAt ? null : user
 }
 
+/** The page a form was sent from. */
+export function pageBehind(request: Request): string {
+  const from = new URL(request.headers.get("Referer") ?? "/", request.url)
+  return from.pathname + from.search
+}
+
 /**
  * For pages and actions that need an account. Sends people to sign in, or to
  * finish signing up, and brings them back afterwards.
@@ -172,9 +213,7 @@ export function requireUser(context: Context, request: Request): User {
   const viewer = getViewer(context)
   const url = new URL(request.url)
   const from =
-    request.method === "GET"
-      ? url.pathname + url.search
-      : new URL(request.headers.get("Referer") ?? "/", url).pathname
+    request.method === "GET" ? url.pathname + url.search : pageBehind(request)
   const next = encodeURIComponent(from.replace(/\.data(?=$|\?)/, ""))
   if (!viewer) throw redirect(`/signin?next=${next}`)
   if (!viewer.user) throw redirect(`/welcome?next=${next}`)

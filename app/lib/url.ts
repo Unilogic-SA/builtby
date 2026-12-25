@@ -81,3 +81,25 @@ export function safeNext(next: string | null | undefined, fallback = "/") {
   if (next.includes("\\") || /[\u0000-\u001f]/.test(next)) return fallback
   return next
 }
+
+/** Adds a short message to show once on the next page. See notices.tsx. */
+export function withNotice(path: string, notice: string) {
+  const url = new URL(path, "https://here")
+  url.searchParams.set("notice", notice)
+  return url.pathname + url.search + url.hash
+}
+
+/** Splits text around its web addresses. Full stops after one aren't part of it. */
+export function splitLinks(text: string): { value: string; href?: string }[] {
+  const parts: { value: string; href?: string }[] = []
+  let done = 0
+  for (const match of text.matchAll(/https?:\/\/[^\s<>"]+/gi)) {
+    const value = match[0].replace(/[.,;:!?'")\]]+$/, "")
+    if (!URL.canParse(value)) continue
+    if (match.index > done) parts.push({ value: text.slice(done, match.index) })
+    parts.push({ value, href: value })
+    done = match.index + value.length
+  }
+  if (done < text.length) parts.push({ value: text.slice(done) })
+  return parts
+}

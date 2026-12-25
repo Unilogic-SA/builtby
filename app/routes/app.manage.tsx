@@ -2,12 +2,17 @@ import { eq } from "drizzle-orm"
 import { env } from "cloudflare:workers"
 import { data, Form, Link, redirect } from "react-router"
 
+import { useState } from "react"
+
 import { CopyField } from "~/components/copy-field"
 import { TextareaField, TextField } from "~/components/fields"
 import { LinkButton } from "~/components/link-button"
 import { LiveMark } from "~/components/live-mark"
 import { Page, PageHeader, Section } from "~/components/page"
+import { Proof } from "~/components/proof"
 import { useResultToast } from "~/components/saved-alert"
+import { ShareRow } from "~/components/share"
+import { ShareCardMaker } from "~/components/share-card"
 import { SubmitButton } from "~/components/submit-button"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import {
@@ -27,7 +32,6 @@ import { addDays, sastDay } from "~/lib/dates"
 import { formatDate, formatDay } from "~/lib/format"
 import { pageMeta } from "~/lib/meta"
 import { outcomeFor } from "~/lib/live"
-import { displayHost } from "~/lib/url"
 import {
   appImageKeys,
   hasLaunched,
@@ -36,6 +40,7 @@ import {
   markVerified,
   setLaunchDay,
 } from "~/server/apps.server"
+import { appCardToDraw } from "~/server/cards.server"
 import { recordCheck } from "~/server/checks.server"
 import { checkUrl } from "~/server/cron.server"
 import { parseForm, updateSchema } from "~/server/forms.server"
@@ -43,18 +48,14 @@ import type { FieldErrors } from "~/server/forms.server"
 import { requireOwnApp } from "~/server/guards.server"
 import { mayFetch, TOO_FAST } from "~/server/limits.server"
 import { deleteImages } from "~/server/media.server"
-import {
-  checkOwnership,
-  metaTagFor,
-  txtRecordFor,
-} from "~/server/ownership.server"
+import { checkOwnership } from "~/server/ownership.server"
 import { db } from "~/server/session.server"
 import { listUpdates, postUpdate, removeUpdate } from "~/server/updates.server"
 
 import type { Route } from "./+types/app.manage"
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { app } = await requireOwnApp(context, request, params.slug)
+  const { app, maker } = await requireOwnApp(context, request, params.slug)
   const now = Date.now()
   const today = sastDay(now)
   return {
@@ -63,8 +64,8 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     described: isDescribed(app),
     launched: hasLaunched(app, now),
     updates: await listUpdates(db, app.id),
-    metaTag: metaTagFor(app.verifyToken),
-    txtRecord: txtRecordFor(app.verifyToken),
+    maker: { handle: maker.handle, name: maker.name },
+    card: appCardToDraw(app, maker),
     today,
     launchDay: app.launchAt ? sastDay(app.launchAt) : null,
     lastDay: addDays(today, LAUNCH_HORIZON_DAYS),
@@ -77,17 +78,26 @@ const answer = (ok: boolean, message: string, errors: FieldErrors = {}) =>
   ok ? { ok, message, errors } : data({ ok, message, errors }, { status: 400 })
 
 export async function action({ context, request, params }: Route.ActionArgs) {
-  const { app, user } = await requireOwnApp(context, request, params.slug)
+  const { app, user, maker } = await requireOwnApp(
+    context,
+    request,
+    params.slug
+  )
   const body = await request.formData()
   const now = Date.now()
   const appUrl = env.APP_URL
 
   switch (body.get("intent")) {
     case "verify": {
-      if (!(await mayFetch(user.id))) return answer(false, TOO_FAST)
-      const proof = await checkOwnership(app)
-      if (!proof.method)
-        return answer(false, proof.message, { verify: proof.message })
+      // The page looks by itself every few seconds, and says so quietly.
+      const quiet = body.get("quiet") === "1"
+      const notYet = (message: string) =>
+        quiet ? { ok: false, seen: message } : answer(false, message)
+      if (app.verifiedAt) return { ok: true }
+      if (!(await mayFetch(user.id)))
+        return quiet ? { ok: false } : answer(false, TOO_FAST)
+      const proof = await checkOwnership(app, maker.handle, appUrl)
+      if (!proof.method) return notYet(proof.message)
       const { status, ms } = proof.page
       const result = await markVerified(db, {
         app,
@@ -98,7 +108,7 @@ export async function action({ context, request, params }: Route.ActionArgs) {
       })
       return result.ok
         ? answer(true, `${proof.message} ${app.name} is yours.`)
-        : answer(false, result.message, { verify: result.message })
+        : notYet(result.message)
     }
     case "check": {
       if (!app.verifiedAt) return answer(false, "Prove the app is yours first.")
@@ -125,7 +135,9 @@ export async function action({ context, request, params }: Route.ActionArgs) {
         ? answer(
             true,
             result.at <= now
-              ? "Launching today."
+              ? app.verifiedAt
+                ? `${app.name} is live.`
+                : "It launches as soon as you've proved it's yours."
               : `Launching on ${formatDate(result.at)}.`
           )
         : answer(false, result.message, { day: result.message })
@@ -167,11 +179,14 @@ export default function ManageApp({
   actionData,
 }: Route.ComponentProps) {
   const { app, described, launched, moved, launchDay, now } = loaderData
-  const errors = actionData?.errors ?? {}
-  useResultToast(actionData)
+  // The proof section handles its own answers.
+  const result = actionData && "errors" in actionData ? actionData : null
+  const errors: FieldErrors = result?.errors ?? {}
+  useResultToast(result)
   const verified = app.verifiedAt !== null
   return (
     <Page narrow className="max-w-2xl gap-12">
+      <ShareCardMaker card={loaderData.card} />
       <PageHeader
         title={app.name}
         actions={
@@ -222,6 +237,18 @@ export default function ManageApp({
         </Section>
       )}
 
+      {launched && verified && (
+        <Section title="Share it">
+          <p className="text-muted-foreground">
+            Most votes come from people who know you. Send them the link.
+          </p>
+          <ShareRow
+            path={`/apps/${app.slug}`}
+            text={`${app.name}: ${app.tagline}`}
+          />
+        </Section>
+      )}
+
       {verified ? (
         <Section title="Live check" aside="Checked every day">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -244,7 +271,21 @@ export default function ManageApp({
           </div>
         </Section>
       ) : (
-        <Proof loaderData={loaderData} error={errors.verify} moved={moved} />
+        <Section title="Prove it's yours">
+          {moved && (
+            <Alert>
+              <AlertDescription>
+                The address changed to a different domain, so it needs a new
+                proof. The app is off the feeds until then.
+              </AlertDescription>
+            </Alert>
+          )}
+          <Proof
+            appUrl={app.url}
+            handle={loaderData.maker.handle}
+            code={app.verifyToken}
+          />
+        </Section>
       )}
 
       {!launched && <Launch loaderData={loaderData} error={errors.day} />}
@@ -324,81 +365,68 @@ function Status({
   )
 }
 
-function Proof({
-  loaderData,
-  error,
-  moved,
-}: {
-  loaderData: Data
-  error?: string
-  moved: boolean
-}) {
-  const { app, metaTag, txtRecord } = loaderData
-  const domain = displayHost(app.url)
-  return (
-    <Section title="Prove it's yours">
-      {moved && (
-        <Alert>
-          <AlertDescription>
-            The address changed to a different domain, so it needs a new proof.
-            The app is off the feeds until then.
-          </AlertDescription>
-        </Alert>
-      )}
-      <p className="text-muted-foreground">
-        Do one of these, then press the button.
-      </p>
-      <FieldGroup>
-        <CopyField
-          label="Meta tag"
-          value={metaTag}
-          hint={`Put this inside the <head> of ${app.url} and deploy.`}
-        />
-        <CopyField
-          label="DNS TXT record"
-          value={txtRecord}
-          hint={`Add a TXT record on ${domain}, or on _builtby.${domain}.`}
-        />
-      </FieldGroup>
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      <Form method="post">
-        <SubmitButton intent="verify">Check it</SubmitButton>
-      </Form>
-    </Section>
-  )
-}
-
 function Launch({ loaderData, error }: { loaderData: Data; error?: string }) {
-  const { today, lastDay, launchDay } = loaderData
+  const { app, today, lastDay, launchDay, described } = loaderData
+  const verified = app.verifiedAt !== null
+  // They chose today, and only the proof is still missing.
+  const waiting = launchDay !== null && launchDay <= today
+  const [picking, setPicking] = useState(Boolean(launchDay || error))
   return (
-    <Section title="Launch day">
+    <Section title="Launch">
       <p className="text-muted-foreground">
         Weeks run Monday to Sunday, and the top three get a badge. Launching
-        early in the week gives people more time to vote. Once an app has
-        launched, the day can't change.
+        early in the week gives people more time to vote. An app launches once.
       </p>
-      <Form method="post">
-        <FieldGroup>
-          <TextField
-            label="Day"
-            name="day"
-            type="date"
-            min={today}
-            max={lastDay}
-            defaultValue={launchDay ?? today}
-            hint="Today launches straight away. Any other day launches at midnight."
-            required
-            error={error}
-          />
-          <SubmitButton intent="launch" className="self-start">
-            {launchDay ? "Change launch day" : "Set launch day"}
-          </SubmitButton>
-        </FieldGroup>
-      </Form>
+      {!verified && (
+        <p>
+          {waiting
+            ? "It goes live the moment you've proved it's yours."
+            : "You can choose now. It goes live once you've proved it's yours."}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-3">
+        {!waiting && (
+          <Form method="post">
+            <input type="hidden" name="day" value={today} />
+            <SubmitButton intent="launch" value="today" disabled={!described}>
+              Launch today
+            </SubmitButton>
+          </Form>
+        )}
+        {!picking && (
+          <Button
+            variant="outline"
+            disabled={!described}
+            onClick={() => setPicking(true)}
+          >
+            Pick a day
+          </Button>
+        )}
+      </div>
+      {picking && (
+        <Form method="post">
+          <FieldGroup>
+            <TextField
+              label="Launch day"
+              name="day"
+              type="date"
+              min={today}
+              max={lastDay}
+              defaultValue={launchDay ?? undefined}
+              hint="It launches at midnight, South African time."
+              required
+              error={error}
+            />
+            <SubmitButton
+              intent="launch"
+              variant="outline"
+              className="self-start"
+            >
+              {launchDay ? "Change launch day" : "Set launch day"}
+            </SubmitButton>
+          </FieldGroup>
+        </Form>
+      )}
     </Section>
   )
 }
@@ -451,8 +479,8 @@ function Updates({
                   to={`/apps/${app.slug}#updates`}
                   className="min-w-0 hover:underline"
                 >
-                  {update.title}{" "}
-                  <span className="text-muted-foreground">
+                  {update.title}
+                  <span className="block text-muted-foreground">
                     {formatDay(update.shippedOn)}
                   </span>
                 </Link>
@@ -503,7 +531,7 @@ function EmbedBadge({
       </div>
       <CopyField
         label="HTML"
-        value={`<a href="${origin}/apps/${slug}"><img src="${origin}/badge/${slug}.svg" alt="${name.replaceAll('"', "")} is live on Built By" width="176" height="44"></a>`}
+        value={`<a rel="me" href="${origin}/apps/${slug}"><img src="${origin}/badge/${slug}.svg" alt="${name.replaceAll('"', "")} is live on Built By" width="176" height="44"></a>`}
         hint="Add ?theme=dark after .svg for dark pages."
       />
     </Section>

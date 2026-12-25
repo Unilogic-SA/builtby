@@ -8,7 +8,7 @@ import {
   companyMembers,
   users,
 } from "~/db/client.server"
-import type { App, Db } from "~/db/client.server"
+import type { App, Db, Proof } from "~/db/client.server"
 import { addDays, sastDay, startOfSastDay } from "~/lib/dates"
 import { newId, slugify } from "~/lib/ids"
 import { outcomeFor } from "~/lib/live"
@@ -35,26 +35,29 @@ export async function createDraft(
     previewKey: string | null
     now: number
   }
-): Promise<{ slug: string }> {
+): Promise<App> {
   const { now } = input
   const name = input.name || input.url.hostname.replace(/^www\./, "")
   const slug = await freeSlug(db, name)
-  await db.insert(apps).values({
-    id: newId(),
-    slug,
-    ownerId: input.ownerId,
-    url: input.url.toString(),
-    urlKey: urlKey(input.url),
-    name: name.slice(0, 60),
-    tagline: firstSentence(input.description),
-    pitch: input.description,
-    logoKey: input.logoKey,
-    previewKey: input.previewKey,
-    verifyToken: newId(24),
-    createdAt: now,
-    updatedAt: now,
-  })
-  return { slug }
+  const [app] = await db
+    .insert(apps)
+    .values({
+      id: newId(),
+      slug,
+      ownerId: input.ownerId,
+      url: input.url.toString(),
+      urlKey: urlKey(input.url),
+      name: name.slice(0, 60),
+      tagline: firstSentence(input.description),
+      pitch: input.description,
+      logoKey: input.logoKey,
+      previewKey: input.previewKey,
+      verifyToken: newId(24),
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning()
+  return app!
 }
 
 function firstSentence(text: string): string {
@@ -117,7 +120,7 @@ export async function markVerified(
   db: Db,
   input: {
     app: App
-    method: "meta" | "dns"
+    method: Proof
     check: CheckResult
     now: number
     appUrl: string
@@ -158,7 +161,7 @@ export async function markVerified(
     .update(apps)
     .set({
       verifiedAt: now,
-      verifyMethod: method,
+      verifiedBy: method,
       ...(missedLaunch ? { launchAt: now } : {}),
     })
     .where(eq(apps.id, app.id))
@@ -223,15 +226,15 @@ export const isDescribed = (app: Pick<App, "tagline" | "pitch">) =>
 
 /**
  * Moving to another address means proving ownership again, with one exception:
- * a DNS record proves the whole domain, so it still covers another page there.
- * A meta tag only proves the page it was on. On a shared address such as
+ * a DNS record or a file at the root proves the whole domain, so it still
+ * covers another page there. A link only proves the page it was on. On a shared address such as
  * sites.example.com/yours, the next page along belongs to someone else.
  */
 export async function changeUrl(db: Db, app: App, url: URL, now: number) {
   const key = urlKey(url)
   const sameHost = key.split("/")[0] === app.urlKey.split("/")[0]
-  const stillProven =
-    key === app.urlKey || (sameHost && app.verifyMethod === "dns")
+  const wholeSite = app.verifiedBy === "dns" || app.verifiedBy === "file"
+  const stillProven = key === app.urlKey || (sameHost && wholeSite)
   if (stillProven && app.verifiedAt !== null && key !== app.urlKey) {
     const [taken] = await db
       .select({ id: apps.id })
@@ -262,9 +265,9 @@ export async function changeUrl(db: Db, app: App, url: URL, now: number) {
         ? {}
         : {
             verifiedAt: null,
-            verifyMethod: null,
-            // The same domain keeps its code, so a tag that is already on
-            // the new page works straight away.
+            verifiedBy: null,
+            // The same domain keeps its code, so a DNS record that is
+            // already there works straight away.
             ...(sameHost ? {} : { verifyToken: newId(24) }),
             // Remember it has launched, so this can't be used to relaunch.
             launchNotifiedAt: app.launchNotifiedAt ?? (launched ? now : null),
@@ -382,7 +385,11 @@ export async function appImageKeys(db: Db, where: "app" | "owner", id: string) {
   const match = where === "app" ? eq(apps.id, id) : eq(apps.ownerId, id)
   const [own, shots] = await Promise.all([
     db
-      .select({ logo: apps.logoKey, preview: apps.previewKey })
+      .select({
+        logo: apps.logoKey,
+        preview: apps.previewKey,
+        card: apps.cardKey,
+      })
       .from(apps)
       .where(match),
     db
@@ -392,7 +399,7 @@ export async function appImageKeys(db: Db, where: "app" | "owner", id: string) {
       .where(match),
   ])
   return [
-    ...own.flatMap((a) => [a.logo, a.preview]),
+    ...own.flatMap((a) => [a.logo, a.preview, a.card]),
     ...shots.map((s) => s.key),
   ]
 }

@@ -45,6 +45,7 @@ export async function action({ request }: Route.ActionArgs) {
     email,
     exp: 0,
     name: String(form.get("name") ?? ""),
+    vouched: true,
   }
   const next = safeNext(new URL(request.url).searchParams.get("next"))
   return redirect(next, {

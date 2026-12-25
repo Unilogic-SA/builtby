@@ -12,6 +12,7 @@ export function SubmitButton({
   intent,
   value,
   busy,
+  busyText,
   children,
   disabled,
   ...props
@@ -19,6 +20,8 @@ export function SubmitButton({
   intent?: string
   value?: string
   busy?: boolean
+  /** What to say meanwhile, for things that take a few seconds. */
+  busyText?: string
 }) {
   const navigation = useNavigation()
   const sending = navigation.formData
@@ -37,7 +40,7 @@ export function SubmitButton({
       {...props}
     >
       {pending && <Spinner data-icon="inline-start" />}
-      {children}
+      {pending && busyText ? busyText : children}
     </Button>
   )
 }
