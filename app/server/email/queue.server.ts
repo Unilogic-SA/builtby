@@ -166,20 +166,17 @@ export async function sendQueuedEmail(
   let failed = 0
   for (const group of groups.slice(0, 10)) {
     const same = group.map(({ row }) => [row.messageId, row.recipient] as const)
+    // One statement however many there are: the free plan limits how many
+    // queries a run may make.
     const touch = (set: { sentAt?: number; lastError?: string }) =>
-      db.batch(
-        same.map(([messageId, recipient]) =>
-          db
-            .update(emailDeliveries)
-            .set({ ...set, attempts: sql`${emailDeliveries.attempts} + 1` })
-            .where(
-              and(
-                eq(emailDeliveries.messageId, messageId),
-                eq(emailDeliveries.recipient, recipient)
-              )
-            )
-        ) as unknown as Parameters<Db["batch"]>[0]
-      )
+      db
+        .update(emailDeliveries)
+        .set({ ...set, attempts: sql`${emailDeliveries.attempts} + 1` })
+        .where(
+          sql`(${emailDeliveries.messageId}, ${emailDeliveries.recipient}) IN (
+            SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
+            FROM json_each(${JSON.stringify(same)}))`
+        )
     try {
       await options.sender.send(
         group.flatMap((job) => job.emails),

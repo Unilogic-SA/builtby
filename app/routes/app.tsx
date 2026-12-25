@@ -141,6 +141,25 @@ export const meta: Route.MetaFunction = ({ loaderData, matches }) => {
     origin,
     image: app.previewKey && origin + mediaUrl(app.previewKey),
     noIndex: !isPublic || app.hiddenAt !== null,
+    // Real facts only. Upvotes aren't reviews, so no star rating is claimed.
+    facts: {
+      "@type": "WebApplication",
+      name: app.name,
+      description: app.tagline,
+      sameAs: app.url,
+      applicationCategory: CATEGORIES[app.category],
+      operatingSystem: "Any",
+      author: {
+        "@type": "Person",
+        name: maker.name,
+        url: `${origin}/${maker.handle}`,
+      },
+      offers: {
+        "@type": "Offer",
+        price: ((app.priceCents ?? 0) / 100).toFixed(2),
+        priceCurrency: "ZAR",
+      },
+    },
   })
 }
 

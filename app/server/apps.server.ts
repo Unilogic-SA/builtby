@@ -221,10 +221,36 @@ export async function setLaunchDay(
 export const isDescribed = (app: Pick<App, "tagline" | "pitch">) =>
   app.tagline.length >= 10 && app.pitch.length >= 30
 
-/** Moving to another address means proving ownership again. */
+/**
+ * Moving to another address means proving ownership again, with one exception:
+ * a DNS record proves the whole domain, so it still covers another page there.
+ * A meta tag only proves the page it was on. On a shared address such as
+ * sites.example.com/yours, the next page along belongs to someone else.
+ */
 export async function changeUrl(db: Db, app: App, url: URL, now: number) {
   const key = urlKey(url)
   const sameHost = key.split("/")[0] === app.urlKey.split("/")[0]
+  const stillProven =
+    key === app.urlKey || (sameHost && app.verifyMethod === "dns")
+  if (stillProven && app.verifiedAt !== null && key !== app.urlKey) {
+    const [taken] = await db
+      .select({ id: apps.id })
+      .from(apps)
+      .where(
+        and(
+          eq(apps.urlKey, key),
+          isNotNull(apps.verifiedAt),
+          ne(apps.id, app.id)
+        )
+      )
+      .limit(1)
+    if (taken) {
+      return {
+        ok: false as const,
+        message: "Another app on Built By already uses that address.",
+      }
+    }
+  }
   const launched = hasLaunched(app, now)
   await db
     .update(apps)
@@ -232,18 +258,23 @@ export async function changeUrl(db: Db, app: App, url: URL, now: number) {
       url: url.toString(),
       urlKey: key,
       updatedAt: now,
-      ...(sameHost
+      ...(stillProven
         ? {}
         : {
             verifiedAt: null,
             verifyMethod: null,
-            verifyToken: newId(24),
+            // The same domain keeps its code, so a tag that is already on
+            // the new page works straight away.
+            ...(sameHost ? {} : { verifyToken: newId(24) }),
             // Remember it has launched, so this can't be used to relaunch.
             launchNotifiedAt: app.launchNotifiedAt ?? (launched ? now : null),
           }),
     })
     .where(eq(apps.id, app.id))
-  return { needsProof: !sameHost && app.verifiedAt !== null }
+  return {
+    ok: true as const,
+    needsProof: !stillProven && app.verifiedAt !== null,
+  }
 }
 
 export async function saveApp(

@@ -42,4 +42,8 @@ Sites that block robots (401, 403, 405, 429) count as alive but aren't labelled 
 
 ## 6. A launch day can't change after launch
 
-Otherwise anyone could relaunch every Monday. Moving an app to a new domain needs a new proof, and keeps the original launch day.
+Otherwise anyone could relaunch every Monday. Moving an app to a new domain needs a new proof, and keeps the original launch day. So does moving to another page on the same domain, unless a DNS record proved the whole domain: on shared hosts, the page next door belongs to someone else.
+
+## 7. The Worker runs next to its database
+
+Cloudflare has no D1 region in Africa, so the data is in Amsterdam. A page needs a few questions answered in a row, and each would cost a trip from South Africa. The Worker is placed in Amsterdam too, so a visitor pays for one trip. Styles, scripts and fonts still come from the nearest Cloudflare city, Johannesburg, Cape Town or Durban.

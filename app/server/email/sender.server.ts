@@ -60,7 +60,7 @@ export class ResendSender implements EmailSender {
   }
 }
 
-/** Prints instead of sending. Used whenever there is no API key. */
+/** Prints instead of sending. For local development only. */
 export class ConsoleSender implements EmailSender {
   async send(emails: OutgoingEmail[]) {
     for (const { to, subject, text } of emails) {
@@ -69,11 +69,15 @@ export class ConsoleSender implements EmailSender {
   }
 }
 
-export function createSender(env: {
-  RESEND_API_KEY?: string
-  EMAIL_FROM: string
-}): EmailSender {
-  return env.RESEND_API_KEY
-    ? new ResendSender(env.RESEND_API_KEY, env.EMAIL_FROM)
-    : new ConsoleSender()
+/**
+ * Null means email isn't set up on this site yet. Mail then waits in the
+ * queue: printing it would lose it, and put people's addresses in the logs.
+ */
+export function createSender(
+  env: { RESEND_API_KEY?: string; EMAIL_FROM: string },
+  isDevelopment: boolean
+): EmailSender | null {
+  if (env.RESEND_API_KEY)
+    return new ResendSender(env.RESEND_API_KEY, env.EMAIL_FROM)
+  return isDevelopment ? new ConsoleSender() : null
 }

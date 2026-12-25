@@ -4,12 +4,12 @@ import { redirect } from "react-router"
 
 import { LinkButton } from "~/components/link-button"
 import { Page, PageHeader } from "~/components/page"
-import { Alert, AlertDescription } from "~/components/ui/alert"
+import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { buttonVariants } from "~/components/ui/button"
 import { pageMeta } from "~/lib/meta"
 import { safeNext } from "~/lib/url"
 import { getViewer } from "~/server/session.server"
-import { isSupabaseConfigured } from "~/server/supabase.server"
+import { enabledProviders } from "~/server/supabase.server"
 
 import type { Route } from "./+types/signin"
 
@@ -20,14 +20,14 @@ const PROBLEMS: Record<string, string> = {
   failed: "We couldn't sign you in. Try again.",
 }
 
-export function loader({ request, context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const params = new URL(request.url).searchParams
   const next = safeNext(params.get("next"))
   if (getViewer(context)) throw redirect(next)
   return {
     next,
     problem: PROBLEMS[params.get("problem") ?? ""] ?? null,
-    configured: isSupabaseConfigured(),
+    providers: await enabledProviders(),
     showDev: import.meta.env.DEV,
   }
 }
@@ -42,7 +42,7 @@ export const meta: Route.MetaFunction = ({ matches }) =>
   })
 
 export default function SignIn({ loaderData }: Route.ComponentProps) {
-  const { next, problem, configured, showDev } = loaderData
+  const { next, problem, providers, showDev } = loaderData
   const start = (provider: string) =>
     `/auth/start?provider=${provider}&next=${encodeURIComponent(next)}`
   return (
@@ -57,31 +57,37 @@ export default function SignIn({ loaderData }: Route.ComponentProps) {
         </Alert>
       )}
       <div className="flex flex-col gap-3">
-        {configured && (
-          <>
-            <a
-              href={start("github")}
-              className={buttonVariants({ size: "lg" })}
-            >
-              <HugeiconsIcon
-                icon={GithubIcon}
-                strokeWidth={2}
-                data-icon="inline-start"
-              />
-              Continue with GitHub
-            </a>
-            <a
-              href={start("google")}
-              className={buttonVariants({ size: "lg", variant: "outline" })}
-            >
-              <HugeiconsIcon
-                icon={GoogleIcon}
-                strokeWidth={2}
-                data-icon="inline-start"
-              />
-              Continue with Google
-            </a>
-          </>
+        {providers.includes("github") && (
+          <a href={start("github")} className={buttonVariants({ size: "lg" })}>
+            <HugeiconsIcon
+              icon={GithubIcon}
+              strokeWidth={2}
+              data-icon="inline-start"
+            />
+            Continue with GitHub
+          </a>
+        )}
+        {providers.includes("google") && (
+          <a
+            href={start("google")}
+            className={buttonVariants({ size: "lg", variant: "outline" })}
+          >
+            <HugeiconsIcon
+              icon={GoogleIcon}
+              strokeWidth={2}
+              data-icon="inline-start"
+            />
+            Continue with Google
+          </a>
+        )}
+        {providers.length === 0 && !showDev && (
+          <Alert>
+            <AlertTitle>Sign-in opens soon</AlertTitle>
+            <AlertDescription>
+              We're still setting it up. You can browse everything in the
+              meantime.
+            </AlertDescription>
+          </Alert>
         )}
         {showDev && (
           <LinkButton

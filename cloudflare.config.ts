@@ -3,6 +3,9 @@ import { parseEnv } from "node:util"
 
 import { bindings, defineConfig, triggers } from "cf/config"
 
+/** Must match DATABASE_ID in scripts/local.ts. */
+const LOCAL_DATABASE_ID = "00000000-0000-4000-8000-000000000001"
+
 /**
  * Everything the Worker needs on Cloudflare, all within the free plan.
  *
@@ -11,24 +14,30 @@ import { bindings, defineConfig, triggers } from "cf/config"
  * development both kinds are read from `.env` (copy `.env.example`).
  */
 export default defineConfig(({ mode }) => {
-  const local =
-    mode === "development" && existsSync(".env")
-      ? parseEnv(readFileSync(".env", "utf8"))
-      : {}
+  const local = mode === "development"
+  const localSettings =
+    local && existsSync(".env") ? parseEnv(readFileSync(".env", "utf8")) : {}
   const setting = (name: string, production: string) =>
-    bindings.text(local[name] ?? production)
+    bindings.text(localSettings[name] ?? production)
   return {
     worker: {
       name: "builtby",
       entrypoint: "./workers/app.ts",
       compatibilityDate: "2026-11-23",
       observability: { enabled: true },
+      // Run next to the database, in Amsterdam. A page asks it several
+      // things in a row, and each trip from South Africa takes about 0.2 s.
+      placement: { region: "azure:westeurope" },
+      // Keep the free workers.dev address, even once there's a real domain.
+      workersDev: true,
       env: {
-        // This id is a placeholder that only works locally. Put your own
-        // database's id here before you deploy (see README).
+        // Not a secret: it only works together with this Cloudflare account.
+        // Running your own copy? Put your database's id here (see README).
         DB: bindings.d1({
           name: "builtby",
-          id: "00000000-0000-4000-8000-000000000001",
+          id: local
+            ? LOCAL_DATABASE_ID
+            : "0b11fef6-d345-4343-b5a2-dc4500568fdf",
         }),
         MEDIA: bindings.r2({ name: "builtby-media" }),
 
@@ -39,9 +48,17 @@ export default defineConfig(({ mode }) => {
           simple: { limit: 12, period: 60 },
         }),
 
-        APP_URL: setting("APP_URL", "https://builtby.co.za"),
-        SUPABASE_URL: setting("SUPABASE_URL", ""),
-        SUPABASE_PUBLISHABLE_KEY: setting("SUPABASE_PUBLISHABLE_KEY", ""),
+        // Where people reach the site. Until this is a real domain, search
+        // engines are told to stay away (see workers/app.ts).
+        APP_URL: setting("APP_URL", "https://builtby.unilogic.workers.dev"),
+        SUPABASE_URL: setting(
+          "SUPABASE_URL",
+          "https://foovogpwhryqucxapkpw.supabase.co"
+        ),
+        SUPABASE_PUBLISHABLE_KEY: setting(
+          "SUPABASE_PUBLISHABLE_KEY",
+          "sb_publishable_P3vbQZiuu5TrFs7Y813qOQ_M9BbNjna"
+        ),
         EMAIL_FROM: setting("EMAIL_FROM", "Built By <hello@builtby.co.za>"),
         EMAIL_DAILY_LIMIT: setting("EMAIL_DAILY_LIMIT", "95"),
 

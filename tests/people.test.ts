@@ -21,6 +21,7 @@ import {
   removeComment,
 } from "../app/server/comments.server"
 import { sendQueuedEmail, turnOff } from "../app/server/email/queue.server"
+import { createSender } from "../app/server/email/sender.server"
 import type { OutgoingEmail } from "../app/server/email/sender.server"
 import {
   createUnsubscribeToken,
@@ -219,6 +220,33 @@ describe("follows and email", () => {
       appUrl,
     })
     await turnOff(t.db, maker.id, "reply")
+    expect((await sendAll()).sent).toBe(0)
+  })
+
+  it("wait in the queue when a live site has no email provider yet", () => {
+    const env = { EMAIL_FROM: "Built By <hello@example.com>" }
+    expect(createSender(env, false)).toBeNull()
+    expect(createSender(env, true)).not.toBeNull()
+    expect(
+      createSender({ ...env, RESEND_API_KEY: "re_1" }, false)
+    ).not.toBeNull()
+  })
+
+  it("send a full batch and mark every one", async () => {
+    const { app, maker } = await launched()
+    for (let i = 0; i < 60; i++) {
+      const fan = await person()
+      await setUserFollow(t.db, {
+        followerId: fan.id,
+        followedId: maker.id,
+        on: true,
+        now: NOW,
+      })
+    }
+    await announceLaunches(t.db, NOW, appUrl)
+    expect(app.launchNotifiedAt).toBeNull()
+    expect((await sendAll()).sent).toBe(50)
+    expect((await sendAll()).sent).toBe(10)
     expect((await sendAll()).sent).toBe(0)
   })
 

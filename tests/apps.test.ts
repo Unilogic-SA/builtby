@@ -6,6 +6,7 @@ import { DAY, sastDay, startOfSastDay } from "../app/lib/dates"
 import { parsePublicUrl, safeNext, urlKey } from "../app/lib/url"
 import {
   canAddUrl,
+  changeUrl,
   createDraft,
   launchMoment,
   markVerified,
@@ -91,6 +92,55 @@ describe("proof", () => {
     })
     await prove(app.id, 200)
     expect((await read(app.id)).launchAt).toBe(NOW)
+  })
+})
+
+describe("moving to another address", () => {
+  const move = async (id: string, url: string) =>
+    changeUrl(t.db, await read(id), new URL(url), NOW)
+  const at = (path: string, method: "meta" | "dns") => ({
+    url: `https://sites.example.com${path}`,
+    urlKey: `sites.example.com${path}`,
+    verifyMethod: method,
+  })
+
+  it("needs a new proof on another domain, and never relaunches", async () => {
+    const { app } = await seedApp(t.db, { verifyMethod: "dns" })
+    expect(await move(app.id, "https://new.example.com/")).toEqual({
+      ok: true,
+      needsProof: true,
+    })
+    expect(await read(app.id)).toMatchObject({
+      verifiedAt: null,
+      launchNotifiedAt: NOW,
+    })
+    expect((await read(app.id)).verifyToken).not.toBe(app.verifyToken)
+  })
+
+  it("needs a new proof for the page next door when a tag proved it", async () => {
+    const { app } = await seedApp(t.db, at("/mine", "meta"))
+    expect(await move(app.id, "https://sites.example.com/yours")).toEqual({
+      ok: true,
+      needsProof: true,
+    })
+  })
+
+  it("stays proven when DNS covers the whole domain", async () => {
+    const { app } = await seedApp(t.db, at("/one", "dns"))
+    expect(await move(app.id, "https://sites.example.com/two")).toEqual({
+      ok: true,
+      needsProof: false,
+    })
+    expect((await read(app.id)).verifiedAt).not.toBeNull()
+  })
+
+  it("can't land on an address someone else has proved", async () => {
+    await seedApp(t.db, at("/taken", "dns"))
+    const { app } = await seedApp(t.db, at("/free", "dns"))
+    expect(await move(app.id, "https://sites.example.com/taken")).toMatchObject(
+      { ok: false }
+    )
+    expect((await read(app.id)).urlKey).toBe("sites.example.com/free")
   })
 })
 

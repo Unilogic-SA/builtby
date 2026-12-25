@@ -15,7 +15,7 @@
     "db:reset": "node scripts/reset.ts",
     "job": "node scripts/job.ts",
     "setup": "node scripts/setup.ts",
-    "deploy": "cf deploy --no-provision"
+    "release": "cf d1 migrations apply 0b11fef6-d345-4343-b5a2-dc4500568fdf && cf deploy --prebuilt --no-provision"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

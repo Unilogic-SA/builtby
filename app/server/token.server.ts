@@ -95,6 +95,16 @@ export async function verifyAccessToken(
   ) {
     return invalid
   }
+  // Only people GitHub or Google vouched for. New Supabase projects also allow
+  // plain email sign-up, which must not become a side door to an account.
+  const { provider, providers } = (payload.app_metadata ?? {}) as {
+    provider?: unknown
+    providers?: unknown
+  }
+  const used = Array.isArray(providers) ? providers : [provider]
+  if (!used.some((name) => name === "github" || name === "google")) {
+    return invalid
+  }
   if (exp * 1000 <= options.now) return { ok: false, reason: "expired" }
 
   const meta = (payload.user_metadata ?? {}) as Record<string, unknown>

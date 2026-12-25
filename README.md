@@ -81,7 +81,9 @@ The reasons behind these choices, with measurements, are in [docs/decisions.md](
 
 ## Put it online
 
-Everything fits the free plans. You need a Cloudflare account with your domain on it, plus free Supabase and Resend accounts. R2 asks for a payment card even on its free tier.
+**This repository's own site** deploys itself: every push to `main` is built by Cloudflare (Workers Builds), which runs `npm run release`. That applies new migrations first, then publishes. Until its domain is connected it lives at [builtby.unilogic.workers.dev](https://builtby.unilogic.workers.dev), hidden from search engines.
+
+**Your own copy** fits the free plans. You need free Cloudflare, Supabase and Resend accounts. R2 asks for a payment card even on its free tier.
 
 1. **Cloudflare.** Sign in and make the two resources:
 
@@ -91,39 +93,35 @@ Everything fits the free plans. You need a Cloudflare account with your domain o
    npx cf r2 buckets create --name builtby-media
    ```
 
-   Copy the database's `uuid` into `cloudflare.config.ts`, in place of the placeholder id.
+   Put the database's `uuid` in `cloudflare.config.ts` and in the `release` script in `package.json`.
 
 2. **Supabase.** Make a project, then:
-   - under Authentication, turn on the GitHub and Google providers with their client ids and secrets;
-   - set the Site URL to `https://your-domain`, and add `https://your-domain/auth/callback` as a redirect URL;
-   - check that JWT signing keys use an asymmetric key (ES256 or RS256), which is the default for new projects.
+   - under Authentication > Sign In / Providers, turn on GitHub and Google with their client ids and secrets, and turn Email off;
+   - under Authentication > URL Configuration, set the Site URL to your site's address and add `<your address>/auth/callback` as a redirect URL.
 
-   Put the project URL and publishable key in `cloudflare.config.ts`. Both are public values.
+   Put the project URL and publishable key in `cloudflare.config.ts`. Both are public values. The sign-in page shows each provider within a minute of it being turned on, and says "Sign-in opens soon" until then.
 
-3. **Resend.** Verify your domain, then set `EMAIL_FROM` in `cloudflare.config.ts`.
+3. **Resend.** Verify your domain, then set `EMAIL_FROM` in `cloudflare.config.ts`. Until there's an API key, email waits in the queue.
 
-4. **Your address.** Set `APP_URL` in `cloudflare.config.ts` to `https://your-domain`.
+4. **Your address.** Set `APP_URL` in `cloudflare.config.ts`.
 
-5. **Secrets.** Put these in a file called `.env.production.secrets`, which git ignores:
-
-   ```
-   SUPABASE_SECRET_KEY=...
-   RESEND_API_KEY=...
-   APP_SECRET=...a long random string...
-   ADMIN_EMAILS=you@example.com
-   ```
-
-6. **Database, then the site:**
+5. **Database, then the site:**
 
    ```sh
-   npx cf d1 migrations apply <database uuid>
    npm run build
-   npx cf deploy --prebuilt --no-provision --secrets-file .env.production.secrets
+   npm run release
    ```
 
-7. **Domain.** Add `domains: ["your-domain"]` next to `name` in `cloudflare.config.ts` and deploy again. Page caching needs a real domain: it doesn't work on `workers.dev`.
+6. **Secrets.** In the Cloudflare dashboard, open the Worker, then Settings > Variables and Secrets. They survive later deploys.
 
-After that, `npm run deploy` publishes changes. Apply new migrations first.
+   | Secret                | What for                                                   |
+   | --------------------- | ---------------------------------------------------------- |
+   | `APP_SECRET`          | Signs unsubscribe links. A long random string.             |
+   | `ADMIN_EMAILS`        | Who can open `/admin` and gets alerts, separated by commas |
+   | `RESEND_API_KEY`      | Sends email                                                |
+   | `SUPABASE_SECRET_KEY` | Removes the sign-in record when someone deletes an account |
+
+7. **Domain.** Add the domain to Cloudflare. Then, in `cloudflare.config.ts`, set `APP_URL` to it and add `domains: ["your-domain"]` next to `name`. Change the two addresses in Supabase to match. Page caching and search engines only start working on a real domain.
 
 ## Contributing
 

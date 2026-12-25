@@ -22,6 +22,38 @@ const authUrl = (path: string) => `${env.SUPABASE_URL}/auth/v1${path}`
 export const isSupabaseConfigured = () =>
   Boolean(env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY)
 
+const PROVIDERS_TTL = 60 * 1000
+let cachedProviders: { at: number; enabled: Provider[] } | undefined
+
+/**
+ * The providers that are switched on in Supabase right now, so the sign-in
+ * page never offers a button that can't work.
+ */
+export async function enabledProviders(): Promise<Provider[]> {
+  if (!isSupabaseConfigured()) return []
+  if (cachedProviders && Date.now() - cachedProviders.at < PROVIDERS_TTL) {
+    return cachedProviders.enabled
+  }
+  const all = Object.keys(PROVIDERS) as Provider[]
+  try {
+    const response = await fetch(authUrl("/settings"), {
+      headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY },
+      signal: AbortSignal.timeout(4000),
+    })
+    if (!response.ok) throw new Error(`Supabase answered ${response.status}`)
+    const { external = {} } = await response.json<{
+      external?: Record<string, boolean>
+    }>()
+    const enabled = all.filter((provider) => external[provider])
+    cachedProviders = { at: Date.now(), enabled }
+    return enabled
+  } catch (error) {
+    // Better to offer a button that may fail than to lock everyone out.
+    console.warn("Could not read sign-in providers", error)
+    return cachedProviders?.enabled ?? all
+  }
+}
+
 /** Starts sign-in with PKCE, so the code in the redirect is useless alone. */
 export async function startSignIn(provider: Provider, redirectTo: string) {
   const verifier = toBase64Url(crypto.getRandomValues(new Uint8Array(32)))

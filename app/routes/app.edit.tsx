@@ -119,8 +119,14 @@ export async function action({ context, request, params }: Route.ActionArgs) {
   }
 
   if (address.url.toString() !== app.url) {
-    const { needsProof } = await changeUrl(db, app, address.url, now)
-    if (needsProof) return redirect(`/apps/${app.slug}/manage?moved`)
+    const moved = await changeUrl(db, app, address.url, now)
+    if (!moved.ok) {
+      return refuse(
+        { url: moved.message },
+        "Saved, but the address stayed the same."
+      )
+    }
+    if (moved.needsProof) return redirect(`/apps/${app.slug}/manage?moved`)
   }
   return redirect(`/apps/${app.slug}/manage`)
 }

@@ -44,6 +44,7 @@ export function loader({ context }: Route.LoaderArgs) {
 
 export const links = () => [
   { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
 ]
 
 export function Layout({ children }: { children: React.ReactNode }) {

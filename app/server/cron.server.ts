@@ -53,14 +53,17 @@ export async function runScheduled(cron: string, now: number) {
     return
   }
   const announced = await announceLaunches(db, now, env.APP_URL)
-  const email = await sendQueuedEmail(db, {
-    sender: createSender(env),
-    dailyLimit: Number(env.EMAIL_DAILY_LIMIT) || 0,
-    adminEmails: adminEmails(),
-    unsubscribeUrl: async (userId, kind) =>
-      `${env.APP_URL}/unsubscribe?token=${await createUnsubscribeToken(env.APP_SECRET, userId, kind)}`,
-    now,
-  })
+  const sender = createSender(env, import.meta.env.DEV)
+  const email = sender
+    ? await sendQueuedEmail(db, {
+        sender,
+        dailyLimit: Number(env.EMAIL_DAILY_LIMIT) || 0,
+        adminEmails: adminEmails(),
+        unsubscribeUrl: async (userId, kind) =>
+          `${env.APP_URL}/unsubscribe?token=${await createUnsubscribeToken(env.APP_SECRET, userId, kind)}`,
+        now,
+      })
+    : { waiting: "email is not set up" }
   console.log({ job: "launches-and-email", announced, ...email })
 
   const sinceMidnight = now - startOfSastDay(sastDay(now))

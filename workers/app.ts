@@ -28,6 +28,12 @@ const SECURITY_HEADERS = {
 // The browser types that React needs don't know about Cloudflare's cache.
 const pageCache = () => (caches as unknown as { default: Cache }).default
 
+/**
+ * The free workers.dev address isn't the site's real home, so it stays out of
+ * search engines. Otherwise it would compete with the domain later on.
+ */
+const isTemporaryAddress = (url: URL) => url.hostname.endsWith(".workers.dev")
+
 /** Forms may only be posted from this site's own pages. */
 function isForeignPost(request: Request, url: URL) {
   if (request.method === "GET" || request.method === "HEAD") return false
@@ -70,6 +76,9 @@ export default {
     const response = new Response(rendered.body, rendered)
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
       if (!response.headers.has(name)) response.headers.set(name, value)
+    }
+    if (isTemporaryAddress(url)) {
+      response.headers.set("X-Robots-Tag", "noindex")
     }
     if (response.headers.has("Cache-Control")) {
       // The route chose its own (images, badges, the sitemap).

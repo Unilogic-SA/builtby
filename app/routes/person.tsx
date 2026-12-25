@@ -79,6 +79,16 @@ export const meta: Route.MetaFunction = ({ loaderData, matches }) => {
     path: `/${person.handle}`,
     origin,
     image: person.avatarKey && origin + mediaUrl(person.avatarKey),
+    card: person.avatarKey ? "summary" : undefined, // a small square picture
+    facts: {
+      "@type": "ProfilePage",
+      mainEntity: {
+        "@type": "Person",
+        name: person.name,
+        ...(person.bio ? { description: person.bio } : {}),
+        ...(person.links.length > 0 ? { sameAs: person.links } : {}),
+      },
+    },
     // Pages with nothing on them aren't worth a search result.
     noIndex: apps.length === 0,
   })

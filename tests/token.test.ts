@@ -28,6 +28,7 @@ const good = {
   aud: "authenticated",
   role: "authenticated",
   exp: NOW / 1000 + 600,
+  app_metadata: { provider: "github", providers: ["github"] },
   user_metadata: { full_name: "Lerato" },
 }
 
@@ -80,6 +81,10 @@ describe("Supabase access tokens", () => {
       await token({ role: "service_role" }),
       await token({ is_anonymous: true }),
       await token({ email: "" }),
+      await token({ app_metadata: undefined }),
+      await token({
+        app_metadata: { provider: "email", providers: ["email"] },
+      }),
       "not.a.token",
       "",
     ]
