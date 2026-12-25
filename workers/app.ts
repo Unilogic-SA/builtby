@@ -64,6 +64,9 @@ function cacheKey(request: Request, url: URL): Request | null {
   for (const name of [...clean.searchParams.keys()]) {
     if (/^(utm_|fbclid|gclid|ref$)/.test(name)) clean.searchParams.delete(name)
   }
+  // A page asks for its own version's scripts, and a deploy removes the old
+  // ones. So each version only ever sees the pages it made itself.
+  clean.searchParams.set("version", build.assets.version)
   return new Request(clean, { method: "GET" })
 }
 
