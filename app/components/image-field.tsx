@@ -1,6 +1,6 @@
 import { ImageUpload01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 
 import { mediaUrl } from "~/components/face"
 import { buttonVariants } from "~/components/ui/button"
@@ -14,15 +14,26 @@ import { cn } from "~/lib/utils"
 
 const ACCEPT = "image/png,image/jpeg,image/webp,image/avif"
 
+/** The browser only takes files as one of its own lists. */
+function asList(files: File[]) {
+  const transfer = new DataTransfer()
+  for (const file of files) transfer.items.add(file)
+  return transfer.files
+}
+
 /**
  * Shrinks a picture before it's uploaded: quicker on mobile data, and it
  * keeps storage inside the free plan. If the browser can't, the original goes.
  */
-async function shrink(file: File, maxSide: number): Promise<File> {
+async function shrink(
+  file: File,
+  maxSide: number,
+  fineBelow = 400_000
+): Promise<File> {
   try {
     const bitmap = await createImageBitmap(file)
     const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
-    if (scale === 1 && file.size < 400_000) return file
+    if (scale === 1 && file.size < fineBelow) return file
     const canvas = document.createElement("canvas")
     canvas.width = Math.round(bitmap.width * scale)
     canvas.height = Math.round(bitmap.height * scale)
@@ -38,6 +49,9 @@ async function shrink(file: File, maxSide: number): Promise<File> {
     return file
   }
 }
+
+/** Bigger than this and a fetched picture is worth sending again, smaller. */
+const HEAVY = 200_000
 
 export function ImageField({
   label,
@@ -59,17 +73,38 @@ export function ImageField({
   previewClassName?: string
 }) {
   const id = useId()
+  const input = useRef<HTMLInputElement>(null)
   const [chosen, setChosen] = useState<string[]>([])
   const shown = chosen.length > 0 ? chosen : current ? [mediaUrl(current)] : []
 
+  // Pictures copied from someone's site come as they are, often over a
+  // megabyte. A smaller copy goes along with the next save.
+  useEffect(() => {
+    if (!current || multiple) return
+    const stop = new AbortController()
+    void (async () => {
+      const response = await fetch(mediaUrl(current), { signal: stop.signal })
+      const blob = await response.blob()
+      if (!response.ok || blob.size < HEAVY) return
+      const small = await shrink(
+        new File([blob], "image", { type: blob.type }),
+        maxSide,
+        HEAVY
+      )
+      // Something they've picked meanwhile always wins.
+      const field = input.current
+      if (stop.signal.aborted || !field || field.files?.length) return
+      if (small.size < blob.size) field.files = asList([small])
+    })().catch(() => null)
+    return () => stop.abort()
+  }, [current, multiple, maxSide])
+
   async function onChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const input = event.currentTarget
+    const field = event.currentTarget
     const files = await Promise.all(
-      Array.from(input.files ?? [], (file) => shrink(file, maxSide))
+      Array.from(field.files ?? [], (file) => shrink(file, maxSide))
     )
-    const transfer = new DataTransfer()
-    for (const file of files) transfer.items.add(file)
-    input.files = transfer.files
+    field.files = asList(files)
     chosen.forEach((url) => URL.revokeObjectURL(url))
     setChosen(files.map((file) => URL.createObjectURL(file)))
   }
@@ -96,6 +131,7 @@ export function ImageField({
           button. It still takes focus, which the button then shows. */}
       <div className="relative">
         <input
+          ref={input}
           id={id}
           name={name}
           type="file"
