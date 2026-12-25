@@ -113,21 +113,25 @@ export async function revokeSession(accessToken: string) {
   }).catch(() => undefined)
 }
 
-/** Removes the sign-in record when someone deletes their account. */
-export async function deleteAuthUser(userId: string): Promise<boolean> {
-  if (!isSupabaseConfigured() || !env.SUPABASE_SECRET_KEY) return false
+/**
+ * Removes the sign-in record when someone deletes their account. A small
+ * function on Supabase does it (supabase/functions/delete-account), so this
+ * Worker never holds a key that could delete anyone else.
+ */
+export async function deleteAuthUser(accessToken: string): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false
   const response = await fetch(
-    authUrl(`/admin/users/${encodeURIComponent(userId)}`),
+    `${env.SUPABASE_URL}/functions/v1/delete-account`,
     {
-      method: "DELETE",
+      method: "POST",
       headers: {
-        apikey: env.SUPABASE_SECRET_KEY,
-        Authorization: `Bearer ${env.SUPABASE_SECRET_KEY}`,
+        apikey: env.SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${accessToken}`,
       },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(10_000),
     }
-  )
-  return response.ok || response.status === 404
+  ).catch(() => null)
+  return response?.ok ?? false
 }
 
 const KEYS_TTL = 10 * 60 * 1000

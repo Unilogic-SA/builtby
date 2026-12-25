@@ -27,6 +27,8 @@ export interface Viewer {
   /** Their Built By account, once they've finished signing up. */
   user: User | null
   isAdmin: boolean
+  /** Null only with the developer sign-in. Never send this to the page. */
+  accessToken: string | null
 }
 
 export const db = createDb(env.DB)
@@ -80,36 +82,45 @@ export async function readAccessToken(request: Request) {
     string | null
 }
 
-async function readClaims(
-  request: Request
-): Promise<{ claims: Claims | null; setCookies: string[] }> {
+async function readClaims(request: Request): Promise<{
+  claims: Claims | null
+  accessToken: string | null
+  setCookies: string[]
+}> {
+  const nobody = (setCookies: string[] = []) => ({
+    claims: null,
+    accessToken: null,
+    setCookies,
+  })
   const cookies = request.headers.get("Cookie")
-  if (!cookies) return { claims: null, setCookies: [] }
+  if (!cookies) return nobody()
 
   if (import.meta.env.DEV) {
     const dev = (await devCookie.parse(cookies)) as Claims | null
-    if (dev) return { claims: dev, setCookies: [] }
+    if (dev) return { claims: dev, accessToken: null, setCookies: [] }
   }
-  if (!isSupabaseConfigured()) return { claims: null, setCookies: [] }
+  if (!isSupabaseConfigured()) return nobody()
 
   const access = (await accessCookie.parse(cookies)) as string | null
   if (access) {
     const result = await checkAccessToken(access)
-    if (result.ok) return { claims: result.claims, setCookies: [] }
+    if (result.ok)
+      return { claims: result.claims, accessToken: access, setCookies: [] }
   }
   const refresh = (await refreshCookie.parse(cookies)) as string | null
   if (!refresh) {
-    return {
-      claims: null,
-      setCookies: access ? await sessionCookies(null) : [],
-    }
+    return nobody(access ? await sessionCookies(null) : [])
   }
   const tokens = await refreshTokens(refresh)
-  if (!tokens) return { claims: null, setCookies: await sessionCookies(null) }
+  if (!tokens) return nobody(await sessionCookies(null))
   const result = await checkAccessToken(tokens.accessToken)
   return result.ok
-    ? { claims: result.claims, setCookies: await sessionCookies(tokens) }
-    : { claims: null, setCookies: await sessionCookies(null) }
+    ? {
+        claims: result.claims,
+        accessToken: tokens.accessToken,
+        setCookies: await sessionCookies(tokens),
+      }
+    : nobody(await sessionCookies(null))
 }
 
 export function adminEmails(): string[] {
@@ -124,7 +135,7 @@ export const sessionMiddleware: MiddlewareFunction<Response> = async (
   { request, context },
   next
 ) => {
-  const { claims, setCookies } = await readClaims(request)
+  const { claims, accessToken, setCookies } = await readClaims(request)
   if (claims) {
     const [user] = await db
       .select()
@@ -135,6 +146,7 @@ export const sessionMiddleware: MiddlewareFunction<Response> = async (
       claims,
       user: user ?? null,
       isAdmin: adminEmails().includes(claims.email.toLowerCase()),
+      accessToken,
     })
   }
   const response = await next()

@@ -66,6 +66,7 @@ app/components/  shared interface pieces; components/ui is shadcn/ui
 migrations/      the database, as plain SQL
 workers/app.ts   the entry point: caching, security headers, scheduled jobs
 scripts/         local setup and sample data
+supabase/        one small function that deletes sign-in records
 tests/           unit tests, and tests against a real local D1 database
 ```
 
@@ -99,19 +100,20 @@ The reasons behind these choices, with measurements, are in [docs/decisions.md](
    - under Authentication > Sign In / Providers, turn on GitHub and Google with their client ids and secrets, and turn Email off;
    - under Authentication > URL Configuration, set the Site URL to your site's address and add `<your address>/auth/callback` as a redirect URL.
 
+   Deploy the small function that removes someone's sign-in record when they delete their account: `npx supabase functions deploy delete-account --project-ref <your project>`.
+
    Put the project URL and publishable key in `cloudflare.config.ts`. Both are public values. The sign-in page shows each provider within a minute of it being turned on, and says "Sign-in opens soon" until then.
 
 3. **Resend.** Verify your domain, then set `EMAIL_FROM` in `cloudflare.config.ts`. Until there's an API key, email waits in the queue.
 
 4. **Your address.** Set `APP_URL` in `cloudflare.config.ts`.
 
-5. **Secrets.** Put these in a file called `.env.production.secrets`, which git ignores. The first deploy needs all four lines, but only `APP_SECRET` needs a value straight away:
+5. **Secrets.** Put these in a file called `.env.production.secrets`, which git ignores. The first deploy needs all three lines, but only `APP_SECRET` needs a value straight away:
 
    ```
    APP_SECRET=...a long random string, signs unsubscribe links...
    ADMIN_EMAILS=...who can open /admin and gets alerts, separated by commas...
    RESEND_API_KEY=...sends email...
-   SUPABASE_SECRET_KEY=...removes the sign-in record when someone deletes an account...
    ```
 
 6. **Database, then the site:**

@@ -1,0 +1,6 @@
+# Only used to deploy the one function:
+#   npx supabase functions deploy delete-account --project-ref <your project>
+project_id = "builtby"
+
+[functions.delete-account]
+verify_jwt = false

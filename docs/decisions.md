@@ -47,3 +47,7 @@ Otherwise anyone could relaunch every Monday. Moving an app to a new domain need
 ## 7. The Worker runs next to its database
 
 Cloudflare has no D1 region in Africa, so the data is in Amsterdam. A page needs a few questions answered in a row, and each would cost a trip from South Africa. The Worker is placed in Amsterdam too, so a visitor pays for one trip. Styles, scripts and fonts still come from the nearest Cloudflare city, Johannesburg, Cape Town or Durban.
+
+## 8. No key that can delete people
+
+Deleting a sign-in record needs Supabase's secret key, which can do anything to anyone. Instead of giving it to the Worker, a small function on Supabase does that one job for whoever is asking, using the key Supabase already gives it. Nobody has to copy the key, and a mistake in the site can't delete someone else.

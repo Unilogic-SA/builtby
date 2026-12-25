@@ -67,7 +67,6 @@ export default defineConfig(({ mode }) => {
         ADMIN_EMAILS: bindings.secret(),
         APP_SECRET: bindings.secret(),
         RESEND_API_KEY: bindings.secret(),
-        SUPABASE_SECRET_KEY: bindings.secret(),
       },
       // Times are UTC. South Africa is UTC+2 all year.
       triggers: [

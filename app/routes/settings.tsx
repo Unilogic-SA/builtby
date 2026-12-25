@@ -43,7 +43,12 @@ import {
 import type { FieldErrors } from "~/server/forms.server"
 import { deleteImages, saveUpload } from "~/server/media.server"
 import { isHandleFree, updateUser } from "~/server/people.server"
-import { db, requireUser, sessionCookies } from "~/server/session.server"
+import {
+  db,
+  getViewer,
+  requireUser,
+  sessionCookies,
+} from "~/server/session.server"
 import { deleteAuthUser } from "~/server/supabase.server"
 
 import type { Route } from "./+types/settings"
@@ -117,7 +122,8 @@ export async function action({ context, request }: Route.ActionArgs) {
         return refuse({ confirm: "Type your handle exactly to confirm." })
       }
       await deleteImages(await deleteAccount(db, user.id, now))
-      const removed = await deleteAuthUser(user.id)
+      const token = getViewer(context)?.accessToken
+      const removed = token ? await deleteAuthUser(token) : false
       if (!removed) console.warn("Sign-in record not deleted", user.id)
       const [left] = await db
         .select({ id: users.id })
