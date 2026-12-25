@@ -58,7 +58,6 @@ describe("proof in a file", () => {
 
 it("writes instructions that would pass", () => {
   const prompt = proofPrompt({
-    origin,
     handle: "lerato-dev",
     appUrl: "https://spazabook.example/shop",
   })

@@ -282,7 +282,6 @@ export default function ManageApp({
           )}
           <Proof
             appUrl={app.url}
-            origin={loaderData.origin}
             handle={loaderData.maker.handle}
             code={app.verifyToken}
           />

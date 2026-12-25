@@ -56,12 +56,10 @@ function useWatch() {
 
 export function Proof({
   appUrl,
-  origin,
   handle,
   code,
 }: {
   appUrl: string
-  origin: string
   handle: string
   code: string
 }) {
@@ -99,12 +97,12 @@ export function Proof({
           ))}
         </TabsList>
         <TabsContent value="ai" className="flex flex-col gap-4">
-          <Prompt text={proofPrompt({ origin, handle, appUrl })} />
+          <Prompt text={proofPrompt({ handle, appUrl })} />
         </TabsContent>
         <TabsContent value="line">
           <CopyField
             label="Add this inside <head>"
-            value={proofLine(origin, handle)}
+            value={proofLine(handle)}
             hint="It goes in index.html or your root layout. Visitors won't see it."
           />
         </TabsContent>

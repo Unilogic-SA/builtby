@@ -17,8 +17,9 @@ import { SITE_HOST } from "./options"
 export const PROOF_FILE = "builtby.txt"
 const TXT_NAME = "builtby-verification"
 
-export const proofLine = (origin: string, handle: string) =>
-  `<link rel="me" href="${origin}/${handle}">`
+/** Always the real domain, so a line in someone's template lasts for good. */
+export const proofLine = (handle: string) =>
+  `<link rel="me" href="https://${SITE_HOST}/${handle}">`
 export const txtRecordFor = (code: string) => `${TXT_NAME}=${code}`
 export const isOurTxt = (record: string) => record.startsWith(`${TXT_NAME}=`)
 
@@ -72,18 +73,14 @@ export function fileProves(
 }
 
 /** Everything an AI coding tool needs to do it, in one message. */
-export function proofPrompt(input: {
-  origin: string
-  handle: string
-  appUrl: string
-}) {
-  const { origin, handle, appUrl } = input
+export function proofPrompt(input: { handle: string; appUrl: string }) {
+  const { handle, appUrl } = input
   const file = new URL(`/${PROOF_FILE}`, appUrl).toString()
   return `I'm listing this site on Built By, which needs to see that it's mine.
 
 Add this line inside the <head> of the HTML that the server sends for ${appUrl} (usually index.html, or the root layout). It must be in the HTML itself, not added later by JavaScript:
 
-${proofLine(origin, handle)}
+${proofLine(handle)}
 
 If that isn't possible here, add a file called ${PROOF_FILE} to the folder of public files instead, so that ${file} shows only this:
 
