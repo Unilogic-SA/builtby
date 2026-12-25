@@ -123,7 +123,7 @@ The reasons behind these choices, with measurements, are in [docs/decisions.md](
 
    Later releases keep the secrets. Change one in the Cloudflare dashboard: open the Worker, then Settings > Variables and Secrets.
 
-7. **Domain.** Add the domain to Cloudflare. Then, in `cloudflare.config.ts`, set `APP_URL` to it and add `domains: ["your-domain"]` next to `name`. Change the two addresses in Supabase to match. Page caching and search engines only start working on a real domain.
+7. **Domain.** Add the domain to Cloudflare. Then, in `cloudflare.config.ts`, set `APP_URL` to it and add `domains: ["your-domain"]` next to `name`. Change the two addresses in Supabase to match. Search engines are only let in on a real domain.
 
 ## Contributing
 

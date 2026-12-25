@@ -1,11 +1,11 @@
 import { createRequestHandler } from "react-router"
+import * as build from "virtual:react-router/server-build"
 
 import { runScheduled } from "~/server/cron.server"
 
-const handle = createRequestHandler(
-  () => import("virtual:react-router/server-build"),
-  import.meta.env.MODE
-)
+// Loaded up front rather than on the first visit. Cloudflare allows a full
+// second for starting up, but only milliseconds for answering a request.
+const handle = createRequestHandler(build, import.meta.env.MODE)
 
 /**
  * Signed-out pages are the same for everyone, so they are kept in
