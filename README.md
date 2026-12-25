@@ -105,21 +105,23 @@ The reasons behind these choices, with measurements, are in [docs/decisions.md](
 
 4. **Your address.** Set `APP_URL` in `cloudflare.config.ts`.
 
-5. **Database, then the site:**
+5. **Secrets.** Put these in a file called `.env.production.secrets`, which git ignores. The first deploy needs all four lines, but only `APP_SECRET` needs a value straight away:
+
+   ```
+   APP_SECRET=...a long random string, signs unsubscribe links...
+   ADMIN_EMAILS=...who can open /admin and gets alerts, separated by commas...
+   RESEND_API_KEY=...sends email...
+   SUPABASE_SECRET_KEY=...removes the sign-in record when someone deletes an account...
+   ```
+
+6. **Database, then the site:**
 
    ```sh
    npm run build
-   npm run release
+   npm run release -- --secrets-file .env.production.secrets
    ```
 
-6. **Secrets.** In the Cloudflare dashboard, open the Worker, then Settings > Variables and Secrets. They survive later deploys.
-
-   | Secret                | What for                                                   |
-   | --------------------- | ---------------------------------------------------------- |
-   | `APP_SECRET`          | Signs unsubscribe links. A long random string.             |
-   | `ADMIN_EMAILS`        | Who can open `/admin` and gets alerts, separated by commas |
-   | `RESEND_API_KEY`      | Sends email                                                |
-   | `SUPABASE_SECRET_KEY` | Removes the sign-in record when someone deletes an account |
+   Later releases keep the secrets. Change one in the Cloudflare dashboard: open the Worker, then Settings > Variables and Secrets.
 
 7. **Domain.** Add the domain to Cloudflare. Then, in `cloudflare.config.ts`, set `APP_URL` to it and add `domains: ["your-domain"]` next to `name`. Change the two addresses in Supabase to match. Page caching and search engines only start working on a real domain.
 

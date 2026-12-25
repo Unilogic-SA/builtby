@@ -30,6 +30,8 @@ export default defineConfig(({ mode }) => {
       placement: { region: "azure:westeurope" },
       // Keep the free workers.dev address, even once there's a real domain.
       workersDev: true,
+      // Previews would share the real database.
+      previewUrls: false,
       env: {
         // Not a secret: it only works together with this Cloudflare account.
         // Running your own copy? Put your database's id here (see README).
